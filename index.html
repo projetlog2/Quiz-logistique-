@@ -1167,7 +1167,8 @@ function creerView(msg){
    '<label>Nom du quiz</label><div class="row" style="margin:0"><input type="text" id="cn" style="flex:1;min-width:180px"><button class="btn ghost" id="cdos" type="button">📁 Dossier des quiz</button></div><label>Nombre de joueurs</label><input type="number" id="cm" min="1" max="500" value="10"><label>Temps par question (secondes)</label><input type="number" id="ct" min="5" max="300" value="30">'+
    '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="cc" style="width:auto"> Reprendre les questions du quiz principal</label>'+
    '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="ci" min="0" max="30" value="0"><label>Difficulté de l’IA</label>'+nivSelect("cniv")+'<div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente de nouvelles questions de logistique (calculs, définitions, vrai ou faux…) en plus des tiennes.</div>'+
-   '<div class="note" id="msg"></div><div class="row"><button class="btn" id="cok">Créer et ajouter les questions</button><button class="btn ghost" id="clat">Enregistrer pour plus tard</button><button class="btn ghost" id="csv">Enregistrer les paramètres</button><button class="btn ghost" id="cmulti">👥 Créer à plusieurs</button><button class="btn ghost" id="cat">Voir les ateliers en cours</button></div></div>';
+   '<div class="sect">Créer à plusieurs</div><div class="note" style="margin:0 0 8px">Les autres professeurs rejoignent ton quiz depuis « Voir les ateliers en cours » et modifient les questions en même temps que toi. Ça ne crée pas de partie.</div><div class="row" style="margin-top:0"><button class="btn" id="cmulti" style="flex:1;min-width:200px">👥 Créer à plusieurs</button><button class="btn ghost" id="cat" style="flex:1;min-width:200px">Voir les ateliers en cours</button></div>'+
+   '<div class="note" id="msg"></div><div class="row"><button class="btn" id="cok">Créer et ajouter les questions</button><button class="btn ghost" id="clat">Enregistrer pour plus tard</button><button class="btn ghost" id="csv">Enregistrer les paramètres</button></div></div>';
   bindTabs(); $("msg").textContent=msg;
   $("cdos").onclick=function(){dossierView("")};
   $("clat").onclick=function(){
@@ -2257,7 +2258,7 @@ async function openAtelier(id){
    '<div class="row"><button class="btn ghost sm" id="amain" type="button">+ Ajouter les questions du quiz principal</button></div></div>'+
    '<div id="aqs"></div>'+
    '<div class="row"><button class="btn ghost sm" id="aadd" type="button">+ Ajouter une question</button></div><div class="note" id="msg"></div>'+
-   '<div class="row"><button class="btn" id="apub">Enregistrer dans le dossier des quiz</button><button class="btn ghost" id="aplay">Lancer une partie</button><button class="btn ghost" id="aback">Retour aux ateliers</button></div></div>';
+   '<div class="row"><button class="btn" id="apub">Enregistrer dans le dossier des quiz</button><button class="btn ghost" id="aplay">Lancer la partie maintenant</button><button class="btn ghost" id="aback">Retour aux ateliers</button></div></div>';
   bindTabs(); $("atn").textContent=a.name;
   $("aback").onclick=function(){atListView("")};
   $("aadd").onclick=function(){dbRoot.doc("atq/"+id+"/q-"+atRid()).set(atNewQ())};
