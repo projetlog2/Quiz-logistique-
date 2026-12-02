@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f77f00"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{var th0=localStorage.getItem("quiz_theme");if(th0==="dark"||th0==="light")document.documentElement.setAttribute("data-theme",th0)}catch(e){}</script><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f77f00"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head><body>
 <title>Quiz sur la logistique</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -488,7 +488,7 @@ function ml(x,o){var c=parseInt(x.c,10);if(!o.vf&&!o.t&&c>1&&c<=o.a.length)o.c=c
 function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" src="/_blob/'+d.img+'">';if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="metadata" src="/_blob/'+d.vid+'"></video>';return h}
 var ART=location.origin+location.pathname;
 var QUESTIONS=DEFAULTS.concat(NEWDEF), PARTIES=[], curParty=null, run=[], i=0, score=0, locked=false, isAdmin=false;
-var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
+var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftAlea=false, draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
 var app=document.getElementById("app");
 function shuffle(a){a=a.slice();for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=a[k];a[k]=a[j];a[j]=t}return a}
 function el(h){var d=document.createElement("div");d.innerHTML=h;return d.firstChild}
@@ -511,15 +511,32 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addE
 var ZOOM=100;
 function applyZoom(z){ZOOM=z;var a=document.getElementById("app");if(a)a.style.zoom=(z/100)}
 try{var z0=parseInt(localStorage.getItem("quiz_zoom"),10);if(z0>=60&&z0<=160)applyZoom(z0)}catch(e){}
+function themeLu(){try{var t=localStorage.getItem("quiz_theme");return t==="dark"||t==="light"?t:"auto"}catch(e){return "auto"}}
+function appliquerTheme(t){
+  var r=document.documentElement; if(t==="dark"||t==="light")r.setAttribute("data-theme",t); else r.removeAttribute("data-theme");
+  var ok=true; try{if(t==="dark"||t==="light")localStorage.setItem("quiz_theme",t);else localStorage.removeItem("quiz_theme")}catch(e){ok=false}
+  return ok;
+}
+function soloAlea(){try{return localStorage.getItem("quiz_alea")==="1"}catch(e){return false}}
 function paramsView(){
   if(!ME)return authView(""); var back=view; view="params"; var cur=ZOOM;
   var pre=[["Petite",85],["Normale",100],["Grande",115],["Très grande",130]];
-  app.innerHTML='<div class="card">'+tabs("params")+'<div class="eyebrow">Paramètres</div><h1 class="title">Résolution du site</h1>'+
+  app.innerHTML='<div class="card">'+tabs("params")+'<div class="eyebrow">Paramètres</div><h1 class="title">Paramètres</h1>'+
+   '<h3 class="sect" style="margin-top:6px">Apparence</h3><p class="lead" style="margin-bottom:10px">Choisis l’affichage du site : blanc, noir, ou celui de ton appareil. Le choix s’applique partout et il est gardé sur cet appareil.</p>'+
+   '<div class="chips" id="th">'+[["light","☀️ Blanc"],["dark","🌙 Noir"],["auto","🖥️ Système"]].map(function(x){return '<button type="button" class="chip" data-t="'+x[0]+'">'+x[1]+'</button>'}).join("")+'</div><div class="note" id="thm"></div>'+
+   '<h3 class="sect">Quiz principal</h3>'+
+   '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:6px"><input type="checkbox" id="pal" style="width:auto"> Questions dans un ordre aléatoire</label><div class="note" id="palm" style="margin-top:4px">Quand c’est coché, les questions du quiz principal (jeu seul) sont mélangées à chaque partie. Pour les parties entre joueurs, la case est à cocher à la création de la partie.</div>'+
+   '<h3 class="sect">Résolution du site</h3>'+
    '<p class="lead">Agrandis ou réduis l’affichage pour qu’il s’adapte à ton écran. Le réglage est gardé sur cet appareil.</p>'+
    '<label>Taille d’affichage : <b id="zv"></b></label><input type="range" id="zr" min="60" max="160" step="5" style="width:100%">'+
    '<div class="chips" id="zc" style="margin-top:12px">'+pre.map(function(x){return '<button type="button" class="chip" data-z="'+x[1]+'">'+x[0]+' ('+x[1]+' %)</button>'}).join("")+'</div>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="zs">Enregistrer</button><button class="btn ghost" id="zd">Revenir à 100 %</button><button class="btn ghost" id="zb">Retour</button></div></div>';
   bindTabs();
+  function majTh(){var t=themeLu();Array.prototype.forEach.call(app.querySelectorAll("#th .chip"),function(b){b.classList.toggle("on",b.dataset.t===t)})}
+  Array.prototype.forEach.call(app.querySelectorAll("#th .chip"),function(b){b.onclick=function(){var ok=appliquerTheme(b.dataset.t);majTh();$("thm").textContent=ok?"Apparence enregistrée.":"Apparence appliquée, mais impossible de l’enregistrer sur cet appareil."}});
+  majTh();
+  $("pal").checked=soloAlea();
+  $("pal").onchange=function(){var ok=true;try{localStorage.setItem("quiz_alea",this.checked?"1":"0")}catch(e){ok=false}$("palm").textContent=ok?(this.checked?"Questions aléatoires activées.":"Questions dans l’ordre normal."):"Impossible d’enregistrer ce réglage sur cet appareil."};
   function set(z){applyZoom(z);$("zr").value=z;$("zv").textContent=z+" %";Array.prototype.forEach.call(app.querySelectorAll("#zc .chip"),function(b){b.classList.toggle("on",+b.dataset.z===z)})}
   set(cur);
   $("zr").oninput=function(){set(parseInt(this.value,10))};
@@ -542,7 +559,7 @@ function pl(n){return n+" point"+(n>1?"s":"")}
 function mine(p){return isAdmin||!!(p&&ME&&p.chef===ME.id)}
 function lire(v){if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){return null}}return Array.isArray(v)?v:null}
 function errTxt(e){return (e&&(e.message||e.code))||"erreur inconnue"}
-function saveParty(p){if(!dbRoot)return Promise.reject({message:"base indisponible"});return dbRoot.doc("parties/"+p.id).set({name:p.name,max:p.max||0,etat:p.etat||"lancee",chef:p.chef||"",items:JSON.stringify(p.items),t:p.t||Date.now()})}
+function saveParty(p){if(!dbRoot)return Promise.reject({message:"base indisponible"});return dbRoot.doc("parties/"+p.id).set({name:p.name,max:p.max||0,etat:p.etat||"lancee",chef:p.chef||"",items:JSON.stringify(p.items),alea:p.alea?1:0,t:p.t||Date.now()})}
 
 
 
@@ -984,6 +1001,7 @@ function creerView(msg){
    '<p class="lead">Donne un nom à ton quiz et choisis le nombre de joueurs. Tu ajouteras les questions à l’étape suivante.</p>'+
    '<label>Nom du quiz</label><div class="row" style="margin:0"><input type="text" id="cn" style="flex:1;min-width:180px"><button class="btn ghost" id="cdos" type="button">📁 Dossier des quiz</button></div><label>Nombre de joueurs</label><input type="number" id="cm" min="1" max="500" value="10"><label>Temps par question (secondes)</label><input type="number" id="ct" min="5" max="300" value="30">'+
    '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="cc" style="width:auto"> Reprendre les questions du quiz principal</label>'+
+   '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:10px"><input type="checkbox" id="ca" style="width:auto"> Questions dans un ordre aléatoire <span style="color:var(--muted)">(mélangées à chaque lancement)</span></label>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="cok">Créer et ajouter les questions</button><button class="btn ghost" id="clat">Enregistrer pour plus tard</button><button class="btn ghost" id="csv">Enregistrer les paramètres</button></div></div>';
   bindTabs(); $("msg").textContent=msg;
   $("cdos").onclick=function(){dossierView("")};
@@ -994,8 +1012,8 @@ function creerView(msg){
     var d=newDos(n,its); $("clat").disabled=true; $("msg").textContent="Enregistrement…";
     saveDossier(d).then(function(){DOSS.push(d);openEditor({kind:"dossier",id:d.id})},function(e){creerView("Échec de l’enregistrement : "+errTxt(e))});
   };
-  function lireP(){var mx=parseInt($("cm").value,10),tm=parseInt($("ct").value,10);if(!(mx>=1&&mx<=500)){$("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";return null}if(!(tm>=5&&tm<=300)){$("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";return null}return {max:mx,tm:tm,rep:$("cc").checked?1:0}}
-  function appliqueP(r){if(!r)return;if(r.max>=1&&r.max<=500)$("cm").value=r.max;if(r.tm>=5&&r.tm<=300)$("ct").value=r.tm;$("cc").checked=!!r.rep}
+  function lireP(){var mx=parseInt($("cm").value,10),tm=parseInt($("ct").value,10);if(!(mx>=1&&mx<=500)){$("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";return null}if(!(tm>=5&&tm<=300)){$("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";return null}return {max:mx,tm:tm,rep:$("cc").checked?1:0,alea:$("ca").checked?1:0}}
+  function appliqueP(r){if(!r)return;if(r.max>=1&&r.max<=500)$("cm").value=r.max;if(r.tm>=5&&r.tm<=300)$("ct").value=r.tm;$("cc").checked=!!r.rep;$("ca").checked=!!r.alea}
   chargerReglages().then(function(r){if(view==="creer"&&$("cn")&&!$("cn").value)appliqueP(r)});
   $("csv").onclick=function(){var r=lireP();if(!r)return;$("csv").disabled=true;$("msg").textContent="Enregistrement…";
     sauverReglages(r).then(function(){$("msg").textContent="Paramètres enregistrés : ils seront proposés à chaque nouveau quiz.";$("csv").disabled=false},function(e){$("msg").textContent="Échec de l’enregistrement : "+errTxt(e);$("csv").disabled=false})};
@@ -1004,14 +1022,14 @@ function creerView(msg){
     var mx=parseInt($("cm").value,10); if(!(mx>=1&&mx<=500))return $("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";
     var tm=parseInt($("ct").value,10); if(!(tm>=5&&tm<=300))return $("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";
     var its=$("cc").checked?QUESTIONS.map(cp):[]; if(tm!==30)its.forEach(function(x){x.tm=tm});
-    var p={id:"p-"+Math.random().toString(36).slice(2,7),name:n,max:mx,etat:"attente",chef:ME.id,t:Date.now(),items:its};
+    var p={id:"p-"+Math.random().toString(36).slice(2,7),name:n,max:mx,etat:"attente",chef:ME.id,alea:$("ca").checked?1:0,t:Date.now(),items:its};
     $("cok").disabled=true; $("msg").textContent="Création en cours…";
     saveParty(p).then(function(){if(!PARTIES.some(function(x){return x.id===p.id}))PARTIES.push(p);openEditor({kind:"party",id:p.id})},function(e){creerView("Échec de la création : "+errTxt(e))});
   };
 }
 function rules(){
   app.innerHTML='<div class="card">'+tabs("home")+'<div class="eyebrow">Règles du jeu</div><h1 class="title">Comment ça marche ?</h1><p class="lead"></p>'+
-   '<ul class="rules"><li>Le nombre de réponses proposées dépend de la partie. Certaines questions sont des vrai ou faux, d’autres ont une ou plusieurs bonnes réponses.</li><li>La correction s’affiche juste après ton choix.</li><li>Question à une seule bonne réponse = 1 point.</li><li>Vrai ou faux = 2 points.</li><li>Question à plusieurs bonnes réponses = 1 point par bonne réponse cochée (une réponse fausse cochée retire 1 point, sans descendre sous 0).</li><li>Bonus de rapidité (parties) : le premier à répondre juste gagne 3 points en plus, le deuxième 2 points, le troisième 1 point.</li><li>Termine 1er d’une partie (avec au moins un autre joueur) : tu débloques un nouvel accessoire pour ton personnage. Il y en a 20 à gagner.</li><li>Pour jouer une partie précise, utilise son lien ou son code dans l’onglet Parties.</li></ul>'+
+   '<ul class="rules"><li>Le nombre de réponses proposées dépend de la partie. Certaines questions sont des vrai ou faux, d’autres ont une ou plusieurs bonnes réponses.</li><li>La correction s’affiche juste après ton choix.</li><li>Question à une seule bonne réponse = 1 point.</li><li>Vrai ou faux = 2 points.</li><li>Question à plusieurs bonnes réponses = 1 point par bonne réponse cochée (une réponse fausse cochée retire 1 point, sans descendre sous 0).</li><li>Bonus de rapidité (parties) : le premier à répondre juste gagne 3 points en plus, le deuxième 2 points, le troisième 1 point.</li><li>Termine 1er d’une partie : tu gagnes un cadeau à ouvrir (un accessoire pour ton personnage, il y en a 20).</li><li>Pour jouer une partie précise, utilise son lien ou son code dans l’onglet Parties.</li></ul>'+
    '<div class="row"><button class="btn" id="b">Retour au menu</button></div></div>';
   bindTabs();$("b").onclick=start;
 }
@@ -1037,7 +1055,7 @@ function partiesView(msg){
   PARTIES.forEach(function(p){
     var r=el('<div class="prow"><div><b></b><small></small></div><div class="acts"></div></div>');
     r.querySelector("b").textContent=p.name;
-    r.querySelector("small").innerHTML=p.items.length+" questions · code : "+esc(p.id)+" · joueurs : <span data-p=\""+esc(p.id)+"\">…</span>"+(p.max?" / "+p.max:"")+" · "+(p.etat==="attente"?"en attente":"lancée");
+    r.querySelector("small").innerHTML=p.items.length+" questions · code : "+esc(p.id)+" · joueurs : <span data-p=\""+esc(p.id)+"\">…</span>"+(p.max?" / "+p.max:"")+" · "+(p.etat==="attente"?"en attente":"lancée")+(p.alea?" · ordre aléatoire":"");
     var acts=r.querySelector(".acts");
     function add(label,cls,fn){var b=document.createElement("button");b.className="btn sm "+cls;b.textContent=label;b.onclick=fn;acts.appendChild(b)}
     add(isProf()?(p.etat==="attente"?"Ouvrir la salle":"Suivre la partie"):(p.etat==="attente"?"Rejoindre la salle":"Jouer"),"",function(){play(p)});
@@ -1082,7 +1100,7 @@ async function nouvelleManche(p){
 async function play(p){
   if(isProf()&&!(p&&p.id))return partiesView("Les professeurs ne peuvent pas jouer au quiz.");
   curParty=p||null; i=0; score=0; ANS=[]; BON=0;
-  if(!curParty){run=QUESTIONS.slice();if(run.length)show();return}
+  if(!curParty){run=QUESTIONS.slice();if(soloAlea())run=shuffle(run);if(run.length)show();return}
   var pp=PARTIES.filter(function(x){return x.id===curParty.id})[0]||curParty; curParty=pp;
   if(isHostOf(pp)){ if(pp.etat==="attente")return salle(pp); return hostScreen(pp) }
   if(dbRoot){
@@ -1117,7 +1135,7 @@ async function salle(p){
   $("qt").onclick=quitterSalle;
   if($("go"))$("go").onclick=function(){
     if(!salleJ.length){$("msg").textContent="Attends qu’au moins un joueur rejoigne la salle avant de lancer.";return}
-    var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; $("go").disabled=true; pt.etat="lancee";
+    var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; $("go").disabled=true; pt.etat="lancee"; if(pt.alea)pt.items=shuffle(pt.items);
     saveParty(pt).catch(function(e){pt.etat="attente";$("go").disabled=false;$("msg").textContent="Échec du lancement : "+errTxt(e)});
   };
   majSalle();
@@ -1249,7 +1267,7 @@ async function lancerDepuisDossier(d,btn){
   if(btn)btn.disabled=true;
   var r=await chargerReglages(), mx=(r&&r.max>=1&&r.max<=500)?r.max:10, tm=(r&&r.tm>=5&&r.tm<=300)?r.tm:0;
   var its=d.items.map(cp); if(tm&&tm!==30)its.forEach(function(x){if(!x.tm)x.tm=tm});
-  var p={id:"p-"+Math.random().toString(36).slice(2,7),name:d.name,max:mx,etat:"attente",chef:ME.id,t:Date.now(),items:its};
+  var p={id:"p-"+Math.random().toString(36).slice(2,7),name:d.name,max:mx,etat:"attente",chef:ME.id,alea:(r&&r.alea)?1:0,t:Date.now(),items:its};
   saveParty(p).then(function(){if(!PARTIES.some(function(x){return x.id===p.id}))PARTIES.push(p);play(p)},function(e){dossierView("Échec du lancement : "+errTxt(e))});
 }
 async function dossierView(msg){
@@ -1706,17 +1724,18 @@ function ouvrirCadeau(k){
 /* ---------- Éditeur (admin) ---------- */
 function openEditor(t){
   edSaved=false; view="editor"; target=t; var src=t.kind==="main"?QUESTIONS:t.kind==="dossier"?DOSS.filter(function(p){return p.id===t.id})[0].items:PARTIES.filter(function(p){return p.id===t.id})[0].items;
-  draft=src.map(cp); draftMax=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].max||""):""; renderEditor("");
+  draft=src.map(cp); draftMax=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].max||""):""; draftAlea=t.kind==="party"?!!(PARTIES.filter(function(p){return p.id===t.id})[0].alea):false; renderEditor("");
 }
 function renderEditor(msg){
   if(!/^Enregistré/.test(msg||""))edSaved=false;
   var name=target.kind==="main"?"Questions du quiz principal":target.kind==="dossier"?"Dossier : "+DOSS.filter(function(p){return p.id===target.id})[0].name:"Partie : "+PARTIES.filter(function(p){return p.id===target.id})[0].name;
   app.innerHTML='<div class="card"><div class="eyebrow">Espace administrateur</div><h1 class="title"></h1>'+
-   '<p class="lead">Pour chaque question, cochez la ou les bonnes réponses (bordure verte). Les réponses sont mélangées pour les joueurs. Tu peux aussi créer des questions où le joueur remet des mots dans l’ordre, ou écrit lui-même la réponse.</p>'+(target.kind==="party"?'<label>Nombre de joueurs</label><input type="number" id="pmx" min="1" max="500">':'')+
+   '<p class="lead">Pour chaque question, cochez la ou les bonnes réponses (bordure verte). Les réponses sont mélangées pour les joueurs. Tu peux aussi créer des questions où le joueur remet des mots dans l’ordre, ou écrit lui-même la réponse.</p>'+(target.kind==="party"?'<label>Nombre de joueurs</label><input type="number" id="pmx" min="1" max="500"><label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:12px"><input type="checkbox" id="pal2" style="width:auto"> Questions dans un ordre aléatoire <span style="color:var(--muted)">(mélangées à chaque lancement)</span></label>':'')+
    '<div id="list"></div><div class="row"><button class="btn ghost sm" id="add">+ Ajouter une question</button><button class="btn ghost sm" id="addvf">+ Ajouter un vrai ou faux</button><button class="btn ghost sm" id="addord">+ Ajouter une question à remettre dans l’ordre</button><button class="btn ghost sm" id="addtxt">+ Ajouter une question à réponse écrite</button></div>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="save">Enregistrer</button>'+(edSaved&&(target.kind==="party"||target.kind==="dossier")?'<button class="btn" id="goroom"></button>':'')+(target.kind==="party"?'<button class="btn ghost" id="todos">Enregistrer dans le dossier</button>':'')+'<button class="btn ghost" id="back">Retour</button></div></div>';
   app.querySelector(".title").textContent=name; $("msg").textContent=msg;
   if($("pmx")){$("pmx").value=draftMax;$("pmx").oninput=function(e){draftMax=e.target.value}}
+  if($("pal2")){$("pal2").checked=draftAlea;$("pal2").onchange=function(){draftAlea=this.checked}}
   draft.forEach(function(it,n){
     var box=el('<div class="item"><strong>Question '+(n+1)+'</strong><label>Question</label><input type="text"></div>');
     var qi=box.querySelector("input"); qi.value=it.q; qi.oninput=function(e){it.q=e.target.value};
@@ -1818,7 +1837,7 @@ function saveEditor(){
     var dd=DOSS.filter(function(p){return p.id===target.id})[0]; dd.items=clean; saveDossier(dd).then(ok,ko);
   }else{
     var mx=parseInt(draftMax,10); if(!(mx>=1&&mx<=500)){draft=clean;return renderEditor("Entre un nombre de joueurs entre 1 et 500.")}
-    var pt=PARTIES.filter(function(p){return p.id===target.id})[0]; pt.items=clean; pt.max=mx;
+    var pt=PARTIES.filter(function(p){return p.id===target.id})[0]; pt.items=clean; pt.max=mx; pt.alea=draftAlea?1:0;
     saveParty(pt).then(ok,ko);
   }
 }
@@ -1916,7 +1935,7 @@ function makeDb(){
     dbMain=db.doc("quiz/main");
     dbMain.onSnapshot(function(s){var d=s.exists&&s.data(),it=d&&lire(d.items);if(it&&it.length)QUESTIONS=(d.vf?it:it.concat(VFDEF.map(cp))).concat(d.nt?[]:NEWDEF.map(cp));refresh()});
     db.collection("parties").onSnapshot(function(snap){
-      PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
+      PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",alea:x.alea?1:0,t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
       if(ME&&curParty&&curParty.id&&!PARTIES.some(function(x){return x.id===curParty.id})){kickParty();return}
       if(ME&&view==="editor"&&target&&target.kind==="party"&&!PARTIES.some(function(x){return x.id===target.id})){partiesView("La partie a été supprimée.");return}
       if(pendingHash&&ME){pendingHash=false;fromHash()}else refresh();
