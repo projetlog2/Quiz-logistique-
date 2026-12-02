@@ -552,6 +552,15 @@ var IA_PHRASES=[
  "La traçabilité permet de suivre un produit à chaque étape.",
  "Le transporteur livre la marchandise au client."
 ];
+var IA_NIV=2;
+var IA_FACILE=["FIFO","WMS","Cross-docking","Picking","Juste-à-temps","Stock de sécurité","Rupture de stock","Logistique inverse","Palette EUR","Gerbage","Quai","Chaîne logistique","Dernier kilomètre","Traçabilité","Code-barres","Chariot élévateur"];
+var IA_GRP={"FIFO":1,"LIFO":1,"FEFO":1,"Inventaire tournant":1,"Stock de sécurité":1,"Stock dormant":1,"Rupture de stock":1,"WMS":2,"TMS":2,"ERP":2,"EDI":2,"Code-barres":2,"Traçabilité":2,"CMR":3,"Connaissement":3,"Incoterm":3,"EVP":4,"Palette EUR":4,"Chariot élévateur":4,"Gerbage":4,"Quai":4,"Transport multimodal":5,"Dernier kilomètre":5,"Prestataire logistique":5,"Chaîne logistique":5,"Logistique inverse":5};
+function iaPool(){return IA_NIV===1?IA_TERMES.filter(function(t){return IA_FACILE.indexOf(t[0])>=0}):IA_TERMES}
+function iaAutres(t,k){ /* niveau difficile : des notions proches (même famille) pour embrouiller */
+  var autres=IA_TERMES.filter(function(x){return x!==t});
+  if(IA_NIV>=3&&IA_GRP[t[0]]){var pr=shuffle(autres.filter(function(x){return IA_GRP[x[0]]===IA_GRP[t[0]]})),re=shuffle(autres.filter(function(x){return IA_GRP[x[0]]!==IA_GRP[t[0]]}));return pr.concat(re).slice(0,k)}
+  return shuffle(autres).slice(0,k);
+}
 function iaR(n){return Math.floor(Math.random()*n)}
 function iaPick(a){return a[iaR(a.length)]}
 function iaCap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
@@ -559,18 +568,19 @@ function iaFr(n){return (Math.round(n*1e5)/1e5).toLocaleString("fr-FR",{maximumF
 function iaSample(a,k){return shuffle(a).slice(0,k)}
 function iaNum(v,fmt,cands){ /* 4 réponses toutes différentes, la bonne en premier */
   var out=[fmt(v)], seen={}; seen[out[0]]=1;
-  shuffle(cands).forEach(function(c){if(out.length<4&&c>0&&isFinite(c)){var t=fmt(c);if(!seen[t]){seen[t]=1;out.push(t)}}});
+  var close=[]; if(IA_NIV>=3){if(v===Math.floor(v))close=v>=10?[v+1,v-1,v+2,v-2,Math.round(v*1.1),Math.round(v*.9)]:[v+1,v-1,v+2]; else close=[v*1.1,v*.9,v*1.25,v*.75]}
+  shuffle(close).concat(shuffle(cands)).forEach(function(c){if(out.length<4&&c>0&&isFinite(c)){var t=fmt(c);if(!seen[t]){seen[t]=1;out.push(t)}}});
   for(var k=1;out.length<4&&k<30;k++){var t2=fmt(v+k*Math.max(1,Math.round(v*.1)));if(!seen[t2]){seen[t2]=1;out.push(t2)}}
   return out;
 }
 var IA_CALC=[
  function(){var L=iaPick([40,50,60,80,100]),l=iaPick([30,40,50,60]),h=iaPick([20,25,40,50]),v=L*l*h/1e6;
   return {q:"Un colis mesure "+L+" cm de long, "+l+" cm de large et "+h+" cm de haut. Quel est son volume en m³ ?",a:iaNum(v,function(x){return iaFr(x)+" m³"},[v*10,v/10,v*100,v/100,v*2])}},
- function(){var N=3+iaR(6),M=4+iaR(9),v=N*M;
+ function(){var N=IA_NIV===1?2+iaR(4):3+iaR(6),M=IA_NIV===1?2+iaR(6):4+iaR(9),v=N*M;
   return {q:"Une palette est composée de "+N+" couches de "+M+" cartons. Combien de cartons porte-t-elle ?",a:iaNum(v,iaFr,[N+M,v+M,v-M,v+N,v-N,v*2])}},
  function(){var D=iaPick([120,150,200,250,300,400,450,500]),T=iaPick([1.2,1.5,1.8,2,2.5]),v=D*T;
   return {q:"Un camion parcourt "+D+" km. Le transporteur facture "+iaFr(T)+" € par kilomètre. Quel est le prix du trajet ?",a:iaNum(v,function(x){return iaFr(x)+" €"},[v*10,v/10,v+D,v-D,v*1.5,v/2])}},
- function(){var V=iaPick([50,60,80,90]),k=2+iaR(5),D=V*k;
+ function(){var V=iaPick([50,60,80,90]),k=IA_NIV===1?2+iaR(3):2+iaR(5),D=V*k;
   return {q:"Un camion roule en moyenne à "+V+" km/h. Combien de temps lui faut-il pour parcourir "+D+" km ?",a:iaNum(k,function(x){return iaFr(x)+" h"},[k+1,k-1,k+2,k*2,k/2])}},
  function(){var S=iaPick([100,200,250,400,500]),r=2+iaR(11),V=S*r;
   return {q:"Une entreprise vend "+iaFr(V)+" articles par an. Son stock moyen est de "+iaFr(S)+" articles. Quel est le taux de rotation de son stock (nombre de fois où il est renouvelé en un an) ?",a:iaNum(r,function(x){return iaFr(x)+" fois par an"},[r+1,r-1,r*2,r+2,r-2,r/2])}},
@@ -587,36 +597,83 @@ var IA_CALC=[
   return {q:"Un entrepôt a reçu d’abord "+q1+" unités à "+a+" € l’unité, puis "+q2+" unités à "+b+" € l’unité. Il sort "+s+" unités. Avec la règle FIFO (premier entré, premier sorti), quelle est la valeur des unités sorties ?",a:iaNum(fifo,function(x){return iaFr(x)+" €"},[lifo,s*(a+b)/2,s*a,s*b])}},
  function(){var W=iaPick([2,5,10,12,20,25]),K=iaPick([40,80,100,120,200,400]),v=W*K/1000;
   return {q:"Un camion transporte "+K+" colis qui pèsent chacun "+W+" kg. Quel est le poids total de la cargaison en tonnes ?",a:iaNum(v,function(x){return iaFr(x)+" t"},[v*10,v/10,v*100,v/100,v*2])}}
+,
+ function(){var S=iaPick([100,200,500]),P=iaPick([10,20,50]),t=iaPick([10,20,25]),v=S*P*t/100;
+  return {q:"Le stock moyen est de "+S+" unités valant "+P+" € chacune. Le coût de possession est de "+t+" % de la valeur du stock par an. Quel est le coût de possession annuel ?",a:iaNum(v,function(x){return iaFr(x)+" €"},[v*10,v/10,S*P,S*t,v*2])}},
+ function(){var c=iaPick([10,20,30,40]),k=iaPick([4,5,6,8,10,12]),S=c*k,V=7*c;
+  return {q:"Le stock est de "+S+" unités. Les ventes sont de "+V+" unités par semaine (7 jours). Combien de jours de vente le stock peut-il couvrir ?",a:iaNum(k,function(x){return iaFr(x)+(x>1?" jours":" jour")},[k*7,k+7,k+1,k-1,k*2])}}
 ];
+var IA_CALC_NIV={1:[1,3,6,7,2],2:[0,1,2,3,4,5,6,7,9],3:[0,2,4,5,6,7,8,9,10,11]};
 function iaDef(){
-  var t=iaPick(IA_TERMES), autres=IA_TERMES.filter(function(x){return x!==t});
-  if(Math.random()<.5)return {q:"À quoi correspond « "+t[0]+" » en logistique ?",a:[iaCap(t[1])].concat(iaSample(autres,3).map(function(x){return iaCap(x[1])}))};
-  return {q:"Quel terme de logistique correspond à cette définition : « "+iaCap(t[1])+" » ?",a:[t[0]].concat(iaSample(autres,3).map(function(x){return x[0]}))};
+  var t=iaPick(iaPool()), autres=iaAutres(t,3);
+  if(Math.random()<.5)return {q:"À quoi correspond « "+t[0]+" » en logistique ?",a:[iaCap(t[1])].concat(autres.map(function(x){return iaCap(x[1])}))};
+  return {q:"Quel terme de logistique correspond à cette définition : « "+iaCap(t[1])+" » ?",a:[t[0]].concat(autres.map(function(x){return x[0]}))};
 }
 function iaVF(){
   var vrai,x;
-  if(Math.random()<.4){var f=iaPick(IA_FAITS);vrai=Math.random()<.5;x={q:f[0].replace("{x}",vrai?f[1]:iaPick(f[2]))}}
-  else{var t=iaPick(IA_TERMES),d=t[1];vrai=Math.random()<.5;if(!vrai)d=iaPick(IA_TERMES.filter(function(y){return y!==t}))[1];x={q:"« "+t[0]+" » désigne "+d+"."}}
+  if(Math.random()<(IA_NIV===1?.25:.4)){var f=iaPick(IA_FAITS);vrai=Math.random()<.5;x={q:f[0].replace("{x}",vrai?f[1]:iaPick(f[2]))}}
+  else{var t=iaPick(iaPool()),d=t[1];vrai=Math.random()<.5;if(!vrai)d=iaAutres(t,1)[0][1];x={q:"« "+t[0]+" » désigne "+d+"."}}
   x.vf=true;x.a=vrai?["Vrai","Faux"]:["Faux","Vrai"];return x;
 }
-function iaTexte(){var t=iaPick(IA_TERMES.slice(0,9));return {q:"Quel sigle correspond à "+t[1]+" ?",t:"texte",a:[t[0]]}}
+function iaTexte(){var t=IA_NIV===1?IA_TERMES[iaPick([0,1,3])]:iaPick(IA_TERMES.slice(0,9));return {q:"Quel sigle correspond à "+t[1]+" ?",t:"texte",a:[t[0]]}}
 function iaOrdre(){return {q:"Remets les mots dans l’ordre pour former la phrase.",t:"ordre",a:iaPick(IA_PHRASES).split(" ")}}
 /* n questions inventées ; tm = temps par question imposé (sinon un temps adapté au type) */
-function genIA(n,tm){
-  n=Math.max(0,Math.min(30,parseInt(n,10)||0)); var T=parseInt(tm,10); T=(T>=5&&T<=300)?T:0;
-  var out=[], vus={}, essais=0, kinds=["calc","calc","calc","def","def","def","vf","vf","texte","ordre"];
+function genIA(n,tm,niv){
+  n=Math.max(0,Math.min(30,parseInt(n,10)||0)); var T=parseInt(tm,10); T=(T>=5&&T<=300)?T:0; IA_NIV=(niv>=1&&niv<=3)?niv|0:2;
+  var out=[], vus={}, essais=0, kinds=IA_NIV===1?["calc","calc","def","def","def","vf","vf","vf","texte"]:IA_NIV===3?["calc","calc","calc","calc","def","def","vf","texte","texte","ordre","ordre"]:["calc","calc","calc","def","def","def","vf","vf","texte","ordre"];
   while(out.length<n&&essais++<n*40){
     var k=iaPick(kinds), x=null;
-    try{x=k==="calc"?iaPick(IA_CALC)():k==="def"?iaDef():k==="vf"?iaVF():k==="texte"?iaTexte():iaOrdre()}catch(e){x=null}
+    try{x=k==="calc"?IA_CALC[iaPick(IA_CALC_NIV[IA_NIV])]():k==="def"?iaDef():k==="vf"?iaVF():k==="texte"?iaTexte():iaOrdre()}catch(e){x=null}
     if(!x||vus[x.q])continue;
     if(!x.vf&&!x.t&&(x.a.length<4||new Set(x.a).size<4))continue;
-    vus[x.q]=1; x.lb="🤖 IA";
-    var tt=T?(k==="ordre"?Math.max(T,45):T):(k==="calc"?45:k==="ordre"?60:0);
+    vus[x.q]=1; x.lb="🤖 IA · "+["","facile","moyen","difficile"][IA_NIV];
+    var tt=T?(k==="ordre"?Math.max(T,45):T):(k==="calc"?[0,40,45,60][IA_NIV]:k==="ordre"?[0,60,60,75][IA_NIV]:0);
     if(tt&&tt!==30)x.tm=tt;
     out.push(x);
   }
   return out;
 }
+
+/* ---------- Présence des joueurs + nettoyage automatique des parties ---------- */
+var draftNiv=2, SEEN={}, VIDE={}, FINI={};
+function nivOf(x){var n=parseInt(x,10);return n>=1&&n<=3?n:2}
+function soloNiv(){try{return nivOf(localStorage.getItem("quiz_ianiv"))}catch(e){return 2}}
+function nivSelect(id){return '<select id="'+id+'" style="max-width:220px"><option value="1">Facile</option><option value="2" selected>Moyen</option><option value="3">Difficile</option></select>'}
+/* Un joueur est « présent » si son signal (vu) a changé il y a moins de 50 s. Un joueur parti sans prévenir disparaît tout seul. */
+function vivants(rows){var now=Date.now();return rows.filter(function(r){var k=r.partie+"~"+(r.uid||(r.prenom+r.nom)),s=SEEN[k];
+  if(!s||s.v!==r.vu){var fresh=!!r.vu&&(s?true:now-r.vu<45000);SEEN[k]={v:r.vu,at:fresh?now:0};return fresh}
+  return s.at>0&&now-s.at<50000})}
+function rmDoc(path){try{var r=dbRoot.doc(path).delete();if(r&&r.catch)r.catch(function(){})}catch(e){}}
+function ping(){
+  if(!(ME&&dbRoot&&curParty&&curParty.id&&(view==="game"||view==="salle")&&!isHostOf(curParty)))return;
+  try{var r=dbRoot.doc("scores/"+curParty.id+"~"+ME.id).update({vu:Date.now()});if(r&&r.catch)r.catch(function(){})}catch(e){}
+}
+setInterval(ping,15000);
+async function supprimerParty(p){
+  await dbRoot.doc("parties/"+p.id).delete();
+  PARTIES=PARTIES.filter(function(x){return x.id!==p.id}); delete VIDE[p.id]; delete FINI[p.id];
+  purgerScores(p.id);
+}
+/* Un professeur connecté supprime : (1) les parties sans joueur depuis 2 min, (2) les parties terminées depuis 2 min. */
+async function nettoyer(){
+  if(!(ME&&dbRoot&&isProf()&&PARTIES.length))return;
+  var now=Date.now(), liste=PARTIES.slice();
+  for(var n=0;n<liste.length;n++){
+    var p=liste[n]; if(now-(p.t||0)<120000)continue;
+    var rows=(await dbRoot.collection("scores").where("partie","==",p.id).get()).docs.map(function(d){return d.data()});
+    var vi=vivants(rows), enj=vi.filter(function(r){return r.fini===false}).length, finis=rows.filter(function(r){return r.fini===true}).length;
+    var surveille=!!(curParty&&curParty.id===p.id&&(view==="host"||view==="salle"||view==="pov"||view==="game"))||!!(view==="editor"&&target&&target.kind==="party"&&target.id===p.id);
+    var vide=!vi.length&&!surveille, fin=p.etat==="lancee"&&finis>0&&enj===0;
+    if(vide){if(!VIDE[p.id])VIDE[p.id]=now}else delete VIDE[p.id];
+    if(fin){if(!FINI[p.id])FINI[p.id]=now}else delete FINI[p.id];
+    if((VIDE[p.id]&&now-VIDE[p.id]>=120000)||(FINI[p.id]&&now-FINI[p.id]>=120000)){try{await supprimerParty(p)}catch(e){}}
+  }
+}
+setInterval(function(){nettoyer().catch(function(){})},20000);
+setInterval(function(){
+  if(view==="parties"&&ME&&dbRoot&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("input")))fillCounts();
+  if(view==="salle"&&curParty){salleJ=vivants(salleRaw);majSalle()}
+},10000);
 
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 /* ---------- Paramètres : résolution du site ---------- */
@@ -637,7 +694,7 @@ function paramsView(){
    '<h3 class="sect" style="margin-top:6px">Apparence</h3><p class="lead" style="margin-bottom:10px">Choisis l’affichage du site : blanc, noir, ou celui de ton appareil. Le choix s’applique partout et il est gardé sur cet appareil.</p>'+
    '<div class="chips" id="th">'+[["light","☀️ Blanc"],["dark","🌙 Noir"],["auto","🖥️ Système"]].map(function(x){return '<button type="button" class="chip" data-t="'+x[0]+'">'+x[1]+'</button>'}).join("")+'</div><div class="note" id="thm"></div>'+
    '<h3 class="sect">Quiz principal</h3>'+
-   '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="pia" min="0" max="30" value="0" style="max-width:140px"><div class="note" id="palm" style="margin-top:4px">Quand tu joues seul, la petite IA ajoute ce nombre de nouvelles questions de logistique, différentes à chaque partie. Pour les parties entre joueurs, le nombre se règle à la création de la partie.</div>'+
+   '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="pia" min="0" max="30" value="0" style="max-width:140px"><label>Difficulté de l’IA</label>'+nivSelect("pnv")+'<div class="note" id="palm" style="margin-top:4px">Quand tu joues seul, la petite IA ajoute ce nombre de nouvelles questions de logistique, différentes à chaque partie. Pour les parties entre joueurs, le nombre se règle à la création de la partie.</div>'+
    '<h3 class="sect">Résolution du site</h3>'+
    '<p class="lead">Agrandis ou réduis l’affichage pour qu’il s’adapte à ton écran. Le réglage est gardé sur cet appareil.</p>'+
    '<label>Taille d’affichage : <b id="zv"></b></label><input type="range" id="zr" min="60" max="160" step="5" style="width:100%">'+
@@ -647,7 +704,7 @@ function paramsView(){
   function majTh(){var t=themeLu();Array.prototype.forEach.call(app.querySelectorAll("#th .chip"),function(b){b.classList.toggle("on",b.dataset.t===t)})}
   Array.prototype.forEach.call(app.querySelectorAll("#th .chip"),function(b){b.onclick=function(){var ok=appliquerTheme(b.dataset.t);majTh();$("thm").textContent=ok?"Apparence enregistrée.":"Apparence appliquée, mais impossible de l’enregistrer sur cet appareil."}});
   majTh();
-  $("pia").value=soloIa();
+  $("pia").value=soloIa(); $("pnv").value=soloNiv(); $("pnv").onchange=function(){var ok=true;try{localStorage.setItem("quiz_ianiv",String(nivOf(this.value)))}catch(e){ok=false}$("palm").textContent=ok?"Difficulté de l’IA : "+["","facile","moyenne","difficile"][nivOf(this.value)]+".":"Impossible d’enregistrer ce réglage sur cet appareil."};
   $("pia").onchange=function(){var n=Math.max(0,Math.min(30,parseInt(this.value,10)||0));this.value=n;var ok=true;try{localStorage.setItem("quiz_ia",String(n))}catch(e){ok=false}$("palm").textContent=ok?(n?n+" question"+(n>1?"s":"")+" de l’IA seront ajoutées à chaque partie.":"Aucune question de l’IA."):"Impossible d’enregistrer ce réglage sur cet appareil."};
   function set(z){applyZoom(z);$("zr").value=z;$("zv").textContent=z+" %";Array.prototype.forEach.call(app.querySelectorAll("#zc .chip"),function(b){b.classList.toggle("on",+b.dataset.z===z)})}
   set(cur);
@@ -671,7 +728,7 @@ function pl(n){return n+" point"+(n>1?"s":"")}
 function mine(p){return isAdmin||!!(p&&ME&&p.chef===ME.id)}
 function lire(v){if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){return null}}return Array.isArray(v)?v:null}
 function errTxt(e){return (e&&(e.message||e.code))||"erreur inconnue"}
-function saveParty(p){if(!dbRoot)return Promise.reject({message:"base indisponible"});return dbRoot.doc("parties/"+p.id).set({name:p.name,max:p.max||0,etat:p.etat||"lancee",chef:p.chef||"",items:JSON.stringify(p.items),ia:p.ia>0?Math.min(30,p.ia|0):0,iatm:p.iatm>0?p.iatm|0:0,t:p.t||Date.now()})}
+function saveParty(p){if(!dbRoot)return Promise.reject({message:"base indisponible"});return dbRoot.doc("parties/"+p.id).set({name:p.name,max:p.max||0,etat:p.etat||"lancee",chef:p.chef||"",items:JSON.stringify(p.items),ianiv:nivOf(p.ianiv),ia:p.ia>0?Math.min(30,p.ia|0):0,iatm:p.iatm>0?p.iatm|0:0,t:p.t||Date.now()})}
 
 
 
@@ -1087,12 +1144,14 @@ function start(){
    '<div class="hero"><div class="hav" id="m-av" title="Mon personnage">'+avatar(actif(),96)+'</div><div><div class="eyebrow" id="m-hi"></div><h1 class="title">Quiz sur la <span class="hl">logistique</span></h1></div></div>'+
    '<p class="lead" id="m-ph"></p>'+
    (isAdmin?'<button class="ob" id="m-new"><span class="ic2">➕</span><span><b>Créer un quiz</b><small>Ajoute tes questions et invite les joueurs</small></span></button>':'')+
+   '<button class="ob" id="m-at"><span class="ic2">✍️</span><span><b>Créer un quiz à plusieurs</b><small>Atelier en direct : chacun voit ce que font les autres</small></span></button>'+
    '<button class="ob" id="m-join"><span class="ic2">👥</span><span><b>'+(isProf()?"Voir les parties":"Rejoindre une partie")+'</b><small>'+(isProf()?"Suis le classement en direct (les professeurs ne jouent pas)":"Avec un lien ou un code")+'</small></span></button>'+
    '<div class="row" style="margin-top:4px"><button class="btn ghost" style="flex:1;min-width:140px" id="m-pers">Mon personnage</button><button class="btn ghost" style="flex:1;min-width:140px" id="m-rules">Règles du jeu</button>'+(isProf()?'<button class="btn ghost" style="flex:1;min-width:140px" id="m-acc">Comptes créés</button>':'')+'</div>'+yard()+'</div>';
   $("m-ph").textContent=phrase();
   $("m-hi").textContent="Salut "+ME.prenom+" !"+(isProf()?" · Professeur":"");
   bindTabs();
   $("m-join").onclick=partiesView;
+  $("m-at").onclick=function(){atListView("")};
   $("m-rules").onclick=rules; $("m-pers").onclick=function(){persView("")}; $("m-av").onclick=function(){persView("")};
   if($("m-new"))$("m-new").onclick=function(){creerView("")};
   if($("m-acc"))$("m-acc").onclick=function(){accView("")};
@@ -1113,7 +1172,7 @@ function creerView(msg){
    '<p class="lead">Donne un nom à ton quiz et choisis le nombre de joueurs. Tu ajouteras les questions à l’étape suivante.</p>'+
    '<label>Nom du quiz</label><div class="row" style="margin:0"><input type="text" id="cn" style="flex:1;min-width:180px"><button class="btn ghost" id="cdos" type="button">📁 Dossier des quiz</button></div><label>Nombre de joueurs</label><input type="number" id="cm" min="1" max="500" value="10"><label>Temps par question (secondes)</label><input type="number" id="ct" min="5" max="300" value="30">'+
    '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="cc" style="width:auto"> Reprendre les questions du quiz principal</label>'+
-   '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="ci" min="0" max="30" value="0"><div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente de nouvelles questions de logistique (calculs, définitions, vrai ou faux…) en plus des tiennes.</div>'+
+   '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="ci" min="0" max="30" value="0"><label>Difficulté de l’IA</label>'+nivSelect("cniv")+'<div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente de nouvelles questions de logistique (calculs, définitions, vrai ou faux…) en plus des tiennes.</div>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="cok">Créer et ajouter les questions</button><button class="btn ghost" id="clat">Enregistrer pour plus tard</button><button class="btn ghost" id="csv">Enregistrer les paramètres</button></div></div>';
   bindTabs(); $("msg").textContent=msg;
   $("cdos").onclick=function(){dossierView("")};
@@ -1124,8 +1183,8 @@ function creerView(msg){
     var d=newDos(n,its); $("clat").disabled=true; $("msg").textContent="Enregistrement…";
     saveDossier(d).then(function(){DOSS.push(d);openEditor({kind:"dossier",id:d.id})},function(e){creerView("Échec de l’enregistrement : "+errTxt(e))});
   };
-  function lireP(){var mx=parseInt($("cm").value,10),tm=parseInt($("ct").value,10);if(!(mx>=1&&mx<=500)){$("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";return null}if(!(tm>=5&&tm<=300)){$("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";return null}return {max:mx,tm:tm,rep:$("cc").checked?1:0,ia:Math.max(0,Math.min(30,parseInt($("ci").value,10)||0))}}
-  function appliqueP(r){if(!r)return;if(r.max>=1&&r.max<=500)$("cm").value=r.max;if(r.tm>=5&&r.tm<=300)$("ct").value=r.tm;$("cc").checked=!!r.rep;$("ci").value=r.ia>0?Math.min(30,r.ia|0):0}
+  function lireP(){var mx=parseInt($("cm").value,10),tm=parseInt($("ct").value,10);if(!(mx>=1&&mx<=500)){$("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";return null}if(!(tm>=5&&tm<=300)){$("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";return null}return {max:mx,tm:tm,rep:$("cc").checked?1:0,ia:Math.max(0,Math.min(30,parseInt($("ci").value,10)||0)),ianiv:nivOf($("cniv").value)}}
+  function appliqueP(r){if(!r)return;if(r.max>=1&&r.max<=500)$("cm").value=r.max;if(r.tm>=5&&r.tm<=300)$("ct").value=r.tm;$("cc").checked=!!r.rep;$("ci").value=r.ia>0?Math.min(30,r.ia|0):0;$("cniv").value=nivOf(r.ianiv)}
   chargerReglages().then(function(r){if(view==="creer"&&$("cn")&&!$("cn").value)appliqueP(r)});
   $("csv").onclick=function(){var r=lireP();if(!r)return;$("csv").disabled=true;$("msg").textContent="Enregistrement…";
     sauverReglages(r).then(function(){$("msg").textContent="Paramètres enregistrés : ils seront proposés à chaque nouveau quiz.";$("csv").disabled=false},function(e){$("msg").textContent="Échec de l’enregistrement : "+errTxt(e);$("csv").disabled=false})};
@@ -1134,7 +1193,7 @@ function creerView(msg){
     var mx=parseInt($("cm").value,10); if(!(mx>=1&&mx<=500))return $("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";
     var tm=parseInt($("ct").value,10); if(!(tm>=5&&tm<=300))return $("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";
     var its=$("cc").checked?QUESTIONS.map(cp):[]; if(tm!==30)its.forEach(function(x){x.tm=tm});
-    var p={id:"p-"+Math.random().toString(36).slice(2,7),name:n,max:mx,etat:"attente",chef:ME.id,ia:Math.max(0,Math.min(30,parseInt($("ci").value,10)||0)),iatm:tm,t:Date.now(),items:its};
+    var p={id:"p-"+Math.random().toString(36).slice(2,7),name:n,max:mx,etat:"attente",chef:ME.id,ia:Math.max(0,Math.min(30,parseInt($("ci").value,10)||0)),iatm:tm,ianiv:nivOf($("cniv").value),t:Date.now(),items:its};
     $("cok").disabled=true; $("msg").textContent="Création en cours…";
     saveParty(p).then(function(){if(!PARTIES.some(function(x){return x.id===p.id}))PARTIES.push(p);openEditor({kind:"party",id:p.id})},function(e){creerView("Échec de la création : "+errTxt(e))});
   };
@@ -1167,7 +1226,7 @@ function partiesView(msg){
   PARTIES.forEach(function(p){
     var r=el('<div class="prow"><div><b></b><small></small></div><div class="acts"></div></div>');
     r.querySelector("b").textContent=p.name;
-    r.querySelector("small").innerHTML=p.items.length+" questions · code : "+esc(p.id)+" · joueurs : <span data-p=\""+esc(p.id)+"\">…</span>"+(p.max?" / "+p.max:"")+" · "+(p.etat==="attente"?"en attente":"lancée")+(p.ia?" · "+p.ia+" question"+(p.ia>1?"s":"")+" IA":"");
+    r.querySelector("small").innerHTML=p.items.length+" questions · code : "+esc(p.id)+" · joueurs : <span data-p=\""+esc(p.id)+"\">…</span>"+(p.max?" / "+p.max:"")+" · "+(p.etat==="attente"?"en attente":"lancée")+(p.ia?" · "+p.ia+" question"+(p.ia>1?"s":"")+" IA "+["","facile","moyen","difficile"][nivOf(p.ianiv)]:"");
     var acts=r.querySelector(".acts");
     function add(label,cls,fn){var b=document.createElement("button");b.className="btn sm "+cls;b.textContent=label;b.onclick=fn;acts.appendChild(b)}
     add(isProf()?(p.etat==="attente"?"Ouvrir la salle":"Suivre la partie"):(p.etat==="attente"?"Rejoindre la salle":"Jouer"),"",function(){play(p)});
@@ -1199,7 +1258,7 @@ function partiesView(msg){
 async function fillCounts(){
   try{
     var q=await dbRoot.collection("scores").get(), m={};
-    q.docs.forEach(function(d){var x=d.data();(m[x.partie]=m[x.partie]||{})[x.uid||(x.prenom+x.nom)]=1});
+    vivants(q.docs.map(function(d){return d.data()})).forEach(function(x){(m[x.partie]=m[x.partie]||{})[x.uid||(x.prenom+x.nom)]=1});
     Array.prototype.forEach.call(document.querySelectorAll("[data-p]"),function(sp){sp.textContent=Object.keys(m[sp.dataset.p]||{}).length});
   }catch(e){}
 }
@@ -1210,9 +1269,10 @@ async function nouvelleManche(p){
   var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; pt.etat="attente"; await saveParty(pt);
 }
 async function play(p){
+  if(p&&p.id&&!PARTIES.some(function(x){return x.id===p.id}))return partiesView("Cette partie est terminée ou a été supprimée.");
   if(isProf()&&!(p&&p.id))return partiesView("Les professeurs ne peuvent pas jouer au quiz.");
   curParty=p||null; i=0; score=0; ANS=[]; BON=0;
-  if(!curParty){run=QUESTIONS.slice();if(soloIa())run=run.concat(genIA(soloIa()));if(run.length)show();return}
+  if(!curParty){run=QUESTIONS.slice();if(soloIa())run=run.concat(genIA(soloIa(),0,soloNiv()));if(run.length)show();return}
   var pp=PARTIES.filter(function(x){return x.id===curParty.id})[0]||curParty; curParty=pp;
   if(isHostOf(pp)){ if(pp.etat==="attente")return salle(pp); return hostScreen(pp) }
   if(dbRoot){
@@ -1220,8 +1280,8 @@ async function play(p){
       var q=await dbRoot.collection("scores").where("partie","==",pp.id).get(), ids=q.docs.map(function(d){return d.data().uid});
       if(ids.indexOf(ME.id)<0){
         if(pp.etat==="lancee"){curParty=null;return partiesView("Cette partie a déjà commencé. Tu ne peux plus la rejoindre.")}
-        if(pp.max&&ids.length>=pp.max){curParty=null;return partiesView("Cette partie est complète : "+pp.max+" joueurs au maximum.")}
-        await dbRoot.doc("scores/"+pp.id+"~"+ME.id).set({partie:pp.id,uid:ME.id,prenom:ME.prenom,nom:ME.nom,points:0,total:totalPts(pp.items),fini:false,m:Date.now(),t:Date.now()});
+        if(pp.max&&vivants(q.docs.map(function(d){return d.data()})).length>=pp.max){curParty=null;return partiesView("Cette partie est complète : "+pp.max+" joueurs au maximum.")}
+        await dbRoot.doc("scores/"+pp.id+"~"+ME.id).set({partie:pp.id,uid:ME.id,prenom:ME.prenom,nom:ME.nom,points:0,total:totalPts(pp.items),fini:false,vu:Date.now(),m:Date.now(),t:Date.now()});
       }
     }catch(e){curParty=null;return partiesView("Impossible de rejoindre la salle d’attente : "+errTxt(e))}
   }
@@ -1230,7 +1290,7 @@ async function play(p){
 }
 
 /* ---------- Salle d'attente ---------- */
-var unsubSalle=null, salleJ=[], salleAV={};
+var unsubSalle=null, salleJ=[], salleRaw=[], salleAV={};
 async function salle(p){
   view="salle"; curParty=p; salleJ=[]; salleAV={};
   try{var pq=await dbRoot.collection("personnages").get();pq.docs.forEach(function(d){var x=d.data(),l=lire(x.liste)||[];salleAV[d.id]=l.filter(function(c){return c.id===x.actif})[0]||l[0]||null})}catch(e){}
@@ -1246,12 +1306,13 @@ async function salle(p){
   $("sl").textContent=mine(p)?"Les joueurs arrivent. Lance la partie quand tout le monde est prêt.":"En attente : le chef de la partie va la lancer.";
   $("qt").onclick=quitterSalle;
   if($("go"))$("go").onclick=function(){
-    if(!salleJ.length){$("msg").textContent="Attends qu’au moins un joueur rejoigne la salle avant de lancer.";return}
-    var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; $("go").disabled=true; var avant=pt.items; pt.etat="lancee"; if(pt.ia>0)pt.items=avant.concat(genIA(pt.ia,pt.iatm));
+    salleJ=vivants(salleRaw); if(!salleJ.length){$("msg").textContent="Attends qu’au moins un joueur rejoigne la salle avant de lancer.";return}
+    salleRaw.forEach(function(r){if(r.uid&&salleJ.indexOf(r)<0)rmDoc("scores/"+p.id+"~"+r.uid)});
+    var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; $("go").disabled=true; var avant=pt.items; pt.etat="lancee"; if(pt.ia>0)pt.items=avant.concat(genIA(pt.ia,pt.iatm,pt.ianiv));
     saveParty(pt).catch(function(e){pt.etat="attente";pt.items=avant;$("go").disabled=false;$("msg").textContent="Échec du lancement : "+errTxt(e)});
   };
   majSalle();
-  unsubSalle=dbRoot.collection("scores").where("partie","==",p.id).onSnapshot(function(snap){salleJ=snap.docs.map(function(d){return d.data()});if(view==="salle")majSalle()});
+  unsubSalle=dbRoot.collection("scores").where("partie","==",p.id).onSnapshot(function(snap){salleRaw=snap.docs.map(function(d){return d.data()});salleJ=vivants(salleRaw);if(view==="salle")majSalle()});
 }
 function majSalle(){
   var l=$("sj"); if(!l)return; l.innerHTML="";
@@ -1379,7 +1440,7 @@ async function lancerDepuisDossier(d,btn){
   if(btn)btn.disabled=true;
   var r=await chargerReglages(), mx=(r&&r.max>=1&&r.max<=500)?r.max:10, tm=(r&&r.tm>=5&&r.tm<=300)?r.tm:0;
   var its=d.items.map(cp); if(tm&&tm!==30)its.forEach(function(x){if(!x.tm)x.tm=tm});
-  var p={id:"p-"+Math.random().toString(36).slice(2,7),name:d.name,max:mx,etat:"attente",chef:ME.id,ia:(r&&r.ia>0)?Math.min(30,r.ia|0):0,iatm:tm||0,t:Date.now(),items:its};
+  var p={id:"p-"+Math.random().toString(36).slice(2,7),name:d.name,max:mx,etat:"attente",chef:ME.id,ia:(r&&r.ia>0)?Math.min(30,r.ia|0):0,iatm:tm||0,ianiv:nivOf(r&&r.ianiv),t:Date.now(),items:its};
   saveParty(p).then(function(){if(!PARTIES.some(function(x){return x.id===p.id}))PARTIES.push(p);play(p)},function(e){dossierView("Échec du lancement : "+errTxt(e))});
 }
 async function dossierView(msg){
@@ -1555,12 +1616,12 @@ async function attendre(){
   wt.classList.remove("hidden"); wt.textContent="En attente des autres joueurs…";
   function next(){if(fin||tok!==waitTok)return;fin=true;stopWait();i=q+1;if(i<run.length)show();else end()}
   if(fo&&mine(curParty)){fo.classList.remove("hidden");fo.onclick=next}
-  try{await dbRoot.doc("scores/"+id+"~"+ME.id).update({qn:q+1,points:score,total:totalPts(run),rep:JSON.stringify(ANS)})}catch(e){}
+  try{await dbRoot.doc("scores/"+id+"~"+ME.id).update({qn:q+1,points:score,total:totalPts(run),vu:Date.now(),rep:JSON.stringify(ANS)})}catch(e){}
   if(tok!==waitTok)return;
   waitTimer=setTimeout(next,(tmOf(run[q])+5)*1000);
   unsubWait=dbRoot.collection("scores").where("partie","==",id).onSnapshot(function(snap){
     if(tok!==waitTok)return; if(view!=="game"||!$("wt")){stopWait();return}
-    var rows=snap.docs.map(function(d){return d.data()}), done=rows.filter(function(r){return (r.qn||0)>=q+1||r.fini===true}).length;
+    var rows=vivants(snap.docs.map(function(d){return d.data()})), done=rows.filter(function(r){return (r.qn||0)>=q+1||r.fini===true}).length;
     $("wt").textContent="En attente des autres joueurs… "+done+" / "+rows.length+" ont répondu";
     if(done>=rows.length)next();
   });
@@ -1587,7 +1648,7 @@ function pid(){return curParty?curParty.id:"principal"}
 async function saveScore(){
   try{
     var ref=dbRoot.doc("scores/"+pid()+"~"+ME.id), sn=await ref.get(), old=sn.exists&&sn.data();
-    if(!old||old.fini===false||score>old.points)await ref.set({partie:pid(),uid:ME.id,prenom:ME.prenom,nom:ME.nom,points:score,total:totalPts(run),fini:true,rep:JSON.stringify(ANS),m:(old&&old.m)||Date.now(),t:Date.now()});
+    if(!old||old.fini===false||score>old.points)await ref.set({partie:pid(),uid:ME.id,prenom:ME.prenom,nom:ME.nom,points:score,total:totalPts(run),fini:true,rep:JSON.stringify(ANS),vu:Date.now(),m:(old&&old.m)||Date.now(),t:Date.now()});
   }catch(e){}
 }
 var BTOK=0, boardUnsub=null;
@@ -1598,10 +1659,10 @@ async function loadBoard(){
   try{var pq=await dbRoot.collection("personnages").get();pq.docs.forEach(function(d){var x=d.data(),l=lire(x.liste)||[];AV[d.id]=l.filter(function(c){return c.id===x.actif})[0]||l[0]||null})}catch(e){}
   if(tok!==BTOK||!$("board"))return;
   function draw(all){
-    var box=$("board"); if(!box)return;
-    var rows=all.filter(function(r){return r.fini!==false}).sort(function(a,b){return b.points-a.points||a.t-b.t}), enCours=all.filter(function(r){return r.fini===false});
+    var box=$("board"); if(!box)return; if(party&&curParty&&!PARTIES.some(function(x){return x.id===curParty.id}))return;
+    var rows=all.filter(function(r){return r.fini!==false}).sort(function(a,b){return b.points-a.points||a.t-b.t}), enCours=vivants(all.filter(function(r){return r.fini===false}));
     var s=JSON.stringify([rows.map(function(r){return [r.uid,r.points,r.total]}),enCours.map(function(r){return r.uid})]); if(s===sig)return; sig=s;
-    if(!rows.length){box.textContent="Aucun résultat pour le moment.";return}
+    if(!rows.length){if(first)box.textContent="Aucun résultat pour le moment.";return}
     var av=function(r,w){return avatar(r.uid?AV[r.uid]:null,w)}, nm=function(r){return esc(r.prenom+" "+r.nom)};
     var moi=function(r){return r.uid?r.uid===ME.id:(r.prenom===ME.prenom&&r.nom===ME.nom)};
     var top=rows.slice(0,3), ord=top.length===3?[1,0,2]:top.length===2?[1,0]:[0];
@@ -1616,7 +1677,7 @@ async function loadBoard(){
       h+='</table>';
     }
     var pos=rows.findIndex(moi); if(first){first=false;setTimeout(function(){if($("re")){canons();confettis(40)}},1900)}
-    var att=(party&&enCours.length)?'<p class="note" style="text-align:center">⏳ '+rows.length+' / '+all.length+' joueur'+(all.length>1?'s ont':' a')+' terminé. Le classement se met à jour tout seul'+(enCours.length<=5?' (encore en jeu : '+enCours.map(nm).join(", ")+')':'')+'.</p>':"";
+    var att=(party&&enCours.length)?'<p class="note" style="text-align:center">⏳ '+rows.length+' / '+(rows.length+enCours.length)+' joueur'+(rows.length+enCours.length>1?'s ont':' a')+' terminé. Le classement se met à jour tout seul'+(enCours.length<=5?' (encore en jeu : '+enCours.map(nm).join(", ")+')':'')+'.</p>':"";
     box.className=""; box.innerHTML=(pos>=0?'<p style="text-align:center;margin:0"><span class="place">Ta place <b>'+(pos+1)+'</b> sur '+rows.length+(enCours.length?' (provisoire)':'')+'</span></p>':"")+att+h;
   }
   boardUnsub=dbRoot.collection("scores").where("partie","==",pid()).onSnapshot(function(snap){
@@ -1711,7 +1772,8 @@ function suivreVictoire(){
       var q=await dbRoot.collection("scores").where("partie","==",id).get(), all=q.docs.map(function(d){return d.data()});
       var fin=all.filter(function(r){return r.fini!==false}).sort(function(a,b){return b.points-a.points||a.t-b.t});
       var moi=all.filter(function(r){return r.uid===ME.id})[0];
-      if(fin.length<all.length&&n<30){vst(tok,"🎁 On attend que les autres joueurs terminent ("+fin.length+" / "+all.length+")…");return setTimeout(function(){tour(n+1,0)},3000)}
+      var enj=vivants(all.filter(function(r){return r.fini===false}));
+      if(enj.length&&n<30){vst(tok,"🎁 On attend que les autres joueurs terminent ("+fin.length+" / "+(fin.length+enj.length)+")…");return setTimeout(function(){tour(n+1,0)},3000)}
       if(!moi||!fin.length)return vst(tok,"");
       if(fin[0].uid!==ME.id)return vst(tok,"Pas de cadeau cette fois : il faut finir 1er de la partie. Retente ta chance !");
       var k=await enregistrerVictoire(id+"~"+(moi.m||0));
@@ -1845,18 +1907,19 @@ function ouvrirCadeau(k){
 /* ---------- Éditeur (admin) ---------- */
 function openEditor(t){
   edSaved=false; view="editor"; target=t; var src=t.kind==="main"?QUESTIONS:t.kind==="dossier"?DOSS.filter(function(p){return p.id===t.id})[0].items:PARTIES.filter(function(p){return p.id===t.id})[0].items;
-  draft=src.map(cp); draftMax=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].max||""):""; draftIa=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].ia||0):0; renderEditor("");
+  draft=src.map(cp); draftMax=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].max||""):""; draftIa=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].ia||0):0; draftNiv=t.kind==="party"?nivOf(PARTIES.filter(function(p){return p.id===t.id})[0].ianiv):2; renderEditor("");
 }
 function renderEditor(msg){
   if(!/^Enregistré/.test(msg||""))edSaved=false;
   var name=target.kind==="main"?"Questions du quiz principal":target.kind==="dossier"?"Dossier : "+DOSS.filter(function(p){return p.id===target.id})[0].name:"Partie : "+PARTIES.filter(function(p){return p.id===target.id})[0].name;
   app.innerHTML='<div class="card"><div class="eyebrow">Espace administrateur</div><h1 class="title"></h1>'+
-   '<p class="lead">Pour chaque question, cochez la ou les bonnes réponses (bordure verte). Les réponses sont mélangées pour les joueurs. Tu peux aussi créer des questions où le joueur remet des mots dans l’ordre, ou écrit lui-même la réponse.</p>'+(target.kind==="party"?'<label>Nombre de joueurs</label><input type="number" id="pmx" min="1" max="500"><label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="pia2" min="0" max="30"><div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente ce nombre de nouvelles questions de logistique, en plus de celles ci-dessous.</div>':'')+
+   '<p class="lead">Pour chaque question, cochez la ou les bonnes réponses (bordure verte). Les réponses sont mélangées pour les joueurs. Tu peux aussi créer des questions où le joueur remet des mots dans l’ordre, ou écrit lui-même la réponse.</p>'+(target.kind==="party"?'<label>Nombre de joueurs</label><input type="number" id="pmx" min="1" max="500"><label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="pia2" min="0" max="30"><label>Difficulté de l’IA</label>'+nivSelect("pnv2")+'<div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente ce nombre de nouvelles questions de logistique, en plus de celles ci-dessous.</div>':'')+
    '<div id="list"></div><div class="row"><button class="btn ghost sm" id="add">+ Ajouter une question</button><button class="btn ghost sm" id="addvf">+ Ajouter un vrai ou faux</button><button class="btn ghost sm" id="addord">+ Ajouter une question à remettre dans l’ordre</button><button class="btn ghost sm" id="addtxt">+ Ajouter une question à réponse écrite</button></div>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="save">Enregistrer</button>'+(edSaved&&(target.kind==="party"||target.kind==="dossier")?'<button class="btn" id="goroom"></button>':'')+(target.kind==="party"?'<button class="btn ghost" id="todos">Enregistrer dans le dossier</button>':'')+'<button class="btn ghost" id="back">Retour</button></div></div>';
   app.querySelector(".title").textContent=name; $("msg").textContent=msg;
   if($("pmx")){$("pmx").value=draftMax;$("pmx").oninput=function(e){draftMax=e.target.value}}
   if($("pia2")){$("pia2").value=draftIa;$("pia2").oninput=function(){draftIa=Math.max(0,Math.min(30,parseInt(this.value,10)||0))}}
+  if($("pnv2")){$("pnv2").value=draftNiv;$("pnv2").onchange=function(){draftNiv=nivOf(this.value)}}
   draft.forEach(function(it,n){
     var box=el('<div class="item"><strong>Question '+(n+1)+'</strong><label>Question</label><input type="text"></div>');
     var qi=box.querySelector("input"); qi.value=it.q; qi.oninput=function(e){it.q=e.target.value};
@@ -1958,9 +2021,257 @@ function saveEditor(){
     var dd=DOSS.filter(function(p){return p.id===target.id})[0]; dd.items=clean; saveDossier(dd).then(ok,ko);
   }else{
     var mx=parseInt(draftMax,10); if(!(mx>=1&&mx<=500)){draft=clean;return renderEditor("Entre un nombre de joueurs entre 1 et 500.")}
-    var pt=PARTIES.filter(function(p){return p.id===target.id})[0]; pt.items=clean; pt.max=mx; pt.ia=draftIa>0?draftIa:0;
+    var pt=PARTIES.filter(function(p){return p.id===target.id})[0]; pt.items=clean; pt.max=mx; pt.ia=draftIa>0?draftIa:0; pt.ianiv=draftNiv;
     saveParty(pt).then(ok,ko);
   }
+}
+
+/* ---------- ✍️ Atelier collaboratif : créer un quiz à plusieurs, en direct ---------- */
+var AT=null, AL_UNSUB=null, AT_COLORS=["#f77f00","#1f9d63","#3a86ff","#d64545","#8e5bd6","#c99700","#0aa5a5","#d6529a"];
+(function(){
+  var st=document.createElement("style");
+  st.textContent=
+   ".pchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}"+
+   ".pc{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:5px 11px}"+
+   ".pc i{width:10px;height:10px;border-radius:50%;display:inline-block}"+
+   ".pc.me{border-color:var(--accent)}"+
+   ".atq{transition:box-shadow .3s,border-color .3s}"+
+   ".atq.fl{animation:atfl 1.4s ease}"+
+   "@keyframes atfl{0%{box-shadow:0 0 0 3px var(--accent);background:var(--okbg)}100%{box-shadow:0 0 0 0 transparent}}"+
+   ".atq.busy{border-color:var(--accent)}"+
+   ".eb{font-size:13px;font-weight:700;color:var(--accent)}"+
+   ".by{font-size:12px;color:var(--muted);margin:8px 0 0}"+
+   ".live{font-size:14px;color:var(--muted);min-height:20px;margin:0 0 10px}";
+  document.head.appendChild(st);
+  window.addEventListener("pagehide",function(){
+    if(AT&&ME){try{fetch(fbUrl("atp/"+AT.id+"/"+ME.id),{method:"DELETE",keepalive:true})}catch(e){}}
+  });
+})();
+function atCol(id){var h=0;id=String(id||"");for(var k=0;k<id.length;k++)h=(h*31+id.charCodeAt(k))>>>0;return AT_COLORS[h%AT_COLORS.length]}
+function atAgo(t){var s=Math.max(0,Math.round((Date.now()-t)/1000));return s<5?"à l’instant":s<60?"il y a "+s+" s":s<3600?"il y a "+Math.round(s/60)+" min":"il y a "+Math.round(s/3600)+" h"}
+
+/* Écritures : on n’envoie que le champ modifié (fusion), donc deux personnes qui modifient des champs différents ne s’écrasent pas. */
+function atWrite(a,qid,f,val,now){
+  var k=qid+"."+f; a.pend[k]=val; clearTimeout(a.tm[k]);
+  a.go[k]=function(){
+    clearTimeout(a.tm[k]); delete a.tm[k]; delete a.go[k];
+    var v=a.pend[k], o={}; o[f]=v; o.by=ME.prenom; o.byid=ME.id; o.u=Date.now();
+    return dbRoot.doc("atq/"+a.id+"/"+qid).update(o).then(function(){if(a.pend[k]===v)delete a.pend[k]},function(){delete a.pend[k];var m=$("msg");if(m)m.textContent="Un changement n’a pas pu être envoyé. Vérifie ta connexion."});
+  };
+  if(now)a.go[k](); else a.tm[k]=setTimeout(a.go[k],400);
+}
+function atFlush(a){return Promise.all(Object.keys(a.go).map(function(k){return a.go[k]?a.go[k]():null}))}
+function atStop(){
+  if(!AT)return; var a=AT; AT=null;
+  clearInterval(a.hb); clearInterval(a.tk);
+  try{atFlush(a)}catch(e){}
+  (a.unsubs||[]).forEach(function(u){try{u()}catch(e){}});
+  try{dbRoot.doc("atp/"+a.id+"/"+ME.id).delete()}catch(e){}
+}
+
+/* ----- Liste des ateliers ----- */
+function atListView(msg){
+  if(!ME)return start();
+  atStop(); if(AL_UNSUB){AL_UNSUB();AL_UNSUB=null}
+  view="ateliers"; msg=typeof msg==="string"?msg:"";
+  app.innerHTML='<div class="card">'+tabs("ateliers")+'<div class="eyebrow">En direct</div><h1 class="title">Ateliers de quiz</h1>'+
+   '<p class="lead">Crée un quiz à plusieurs : tout le monde ajoute et modifie les questions en même temps, et chacun voit en direct ce que font les autres.</p>'+
+   '<label>Nom du nouvel atelier</label><div class="row" style="margin:0"><input type="text" id="an" maxlength="60" style="flex:1;min-width:180px" placeholder="ex. Les Incoterms"><button class="btn" id="ac">Créer</button></div>'+
+   '<div class="note" id="msg"></div><div class="sect">Ateliers ouverts</div><div id="al">Chargement…</div></div>';
+  bindTabs(); $("msg").textContent=msg;
+  $("ac").onclick=async function(){
+    var n=$("an").value.trim(); if(!n)return $("msg").textContent="Donne un nom à l’atelier.";
+    $("ac").disabled=true; $("msg").textContent="Création…";
+    var id="a-"+Math.random().toString(36).slice(2,7);
+    try{
+      await dbRoot.doc("ateliers/"+id).set({name:n,chef:ME.id,par:ME.prenom+" "+ME.nom,t:Date.now()});
+      await dbRoot.doc("atq/"+id+"/q-"+Math.random().toString(36).slice(2,7)).set(atNewQ());
+      openAtelier(id);
+    }catch(e){$("ac").disabled=false;$("msg").textContent="Échec de la création : "+errTxt(e)}
+  };
+  AL_UNSUB=dbRoot.collection("ateliers").onSnapshot(function(sn){
+    if(view!=="ateliers"||!$("al")){if(AL_UNSUB){AL_UNSUB();AL_UNSUB=null}return}
+    var al=$("al"); al.textContent="";
+    var L=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(p,q){return (q.t||0)-(p.t||0)});
+    if(!L.length){al.appendChild(el('<p class="note">Aucun atelier pour le moment. Crée le premier !</p>'));return}
+    L.forEach(function(x){
+      var r=el('<div class="prow"><div><b></b><small></small></div><div class="acts"></div></div>');
+      r.querySelector("b").textContent=x.name||"Sans nom";
+      r.querySelector("small").textContent=(x.par?"par "+x.par:"")+(x.t?" · "+new Date(x.t).toLocaleDateString("fr-FR"):"");
+      var acts=r.querySelector(".acts");
+      var b=document.createElement("button"); b.className="btn sm"; b.textContent="Rejoindre"; b.onclick=function(){openAtelier(x.id)}; acts.appendChild(b);
+      if(x.chef===ME.id||isProf()){
+        var d=document.createElement("button"); d.className="btn sm danger"; d.textContent="Supprimer";
+        d.onclick=function(){
+          if(d.dataset.ok!=="1"){d.dataset.ok="1";d.textContent="Confirmer";return}
+          d.disabled=true;
+          Promise.all([dbRoot.doc("ateliers/"+x.id).delete(),dbRoot.doc("atq/"+x.id).delete(),dbRoot.doc("atp/"+x.id).delete()]).catch(function(){});
+        };
+        acts.appendChild(d);
+      }
+      al.appendChild(r);
+    });
+  });
+}
+
+function atNewQ(){return {q:"",t:"qcm",a0:"",a1:"",a2:"",a3:"",c0:1,c1:0,c2:0,c3:0,v:"Vrai",x:"",m:30,ord:Date.now(),by:ME.prenom,byid:ME.id,u:Date.now()}}
+
+/* ----- Une question (bloc d’édition) ----- */
+function atBlock(a,qid){
+  var box=el('<div class="item atq"><div class="row" style="margin:0;justify-content:space-between;align-items:center"><strong class="qn"></strong><span class="eb hidden"></span></div>'+
+   '<label>Question</label><input type="text" data-f="q">'+
+   '<label>Type de question</label><select data-f="t"><option value="qcm">Choix multiple (4 réponses)</option><option value="vf">Vrai ou faux</option><option value="texte">Réponse à écrire</option></select>'+
+   '<div class="s-qcm"></div>'+
+   '<div class="s-vf hidden"><label>Bonne réponse</label><select data-f="v"><option value="Vrai">Vrai</option><option value="Faux">Faux</option></select></div>'+
+   '<div class="s-tx hidden"><label>Bonne réponse (plusieurs réponses acceptées : sépare-les avec |)</label><input type="text" data-f="x" placeholder="ex. lettre de voiture | CMR"></div>'+
+   '<label>Temps pour répondre (secondes, entre 5 et 300)</label><input type="number" min="5" max="300" data-f="m">'+
+   '<div class="row"><button class="btn danger sm f-d" type="button">Supprimer</button></div><div class="by"></div></div>');
+  var qcm=box.querySelector(".s-qcm");
+  for(var k=0;k<4;k++){(function(k){
+    var w=el('<div><label>Réponse '+(k+1)+'</label><input type="text" data-f="a'+k+'"><label style="display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-weight:600;color:var(--ink)"><input type="checkbox" data-f="c'+k+'">Bonne réponse</label></div>');
+    qcm.appendChild(w);
+  })(k)}
+  var inputs=box.querySelectorAll("[data-f]"), blk={el:box,qn:box.querySelector(".qn"),eb:box.querySelector(".eb"),by:box.querySelector(".by"),lastU:0,u:0,byname:"",editors:[]};
+  function sections(t){
+    qcm.classList.toggle("hidden",t!=="qcm");
+    box.querySelector(".s-vf").classList.toggle("hidden",t!=="vf");
+    box.querySelector(".s-tx").classList.toggle("hidden",t!=="texte");
+  }
+  Array.prototype.forEach.call(inputs,function(inp){
+    var f=inp.dataset.f, isCk=inp.type==="checkbox", isSel=inp.tagName==="SELECT";
+    if(isCk)inp.onchange=function(){atWrite(a,qid,f,inp.checked?1:0,true)};
+    else if(isSel)inp.onchange=function(){if(f==="t")sections(inp.value);atWrite(a,qid,f,inp.value,true)};
+    else inp.oninput=function(){atWrite(a,qid,f,f==="m"?(parseInt(inp.value,10)||30):inp.value,false)};
+  });
+  box.addEventListener("focusin",function(){a.focus=qid;a.beat()});
+  box.addEventListener("focusout",function(){setTimeout(function(){if(!box.contains(document.activeElement)&&a.focus===qid){a.focus="";a.beat()}},60)});
+  box.querySelector(".f-d").onclick=function(ev){
+    var b=ev.target; if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Confirmer la suppression";setTimeout(function(){b.dataset.ok="";b.textContent="Supprimer"},3500);return}
+    Object.keys(a.pend).forEach(function(k){if(k.indexOf(qid+".")===0){clearTimeout(a.tm[k]);delete a.tm[k];delete a.go[k];delete a.pend[k]}});
+    dbRoot.doc("atq/"+a.id+"/"+qid).delete();
+    box.remove(); delete a.blocks[qid];
+    Array.prototype.forEach.call($("aqs").children,function(c,n){var s=c.querySelector(".qn");if(s)s.textContent="Question "+(n+1)});
+  };
+  blk.set=function(d){
+    var changedByOther=d.u&&d.u!==blk.lastU&&d.byid&&d.byid!==ME.id&&blk.lastU!==0;
+    blk.lastU=d.u||0; blk.u=d.u||0; blk.byname=d.by||"";
+    var t=d.t==="vf"||d.t==="texte"?d.t:"qcm";
+    Array.prototype.forEach.call(inputs,function(inp){
+      var f=inp.dataset.f; if(a.pend[qid+"."+f]!==undefined)return;
+      if(inp.type==="checkbox"){var c=d[f]==1;if(inp.checked!==c)inp.checked=c;return}
+      var v=f==="t"?t:f==="m"?String(d.m||30):f==="v"?(d.v==="Faux"?"Faux":"Vrai"):String(d[f]==null?"":d[f]);
+      if(document.activeElement===inp)return;
+      if(inp.value!==v)inp.value=v;
+    });
+    sections(t);
+    box.querySelectorAll(".ok-input").forEach(function(n){n.classList.remove("ok-input")});
+    for(var k=0;k<4;k++){var ai=box.querySelector('[data-f="a'+k+'"]');if(ai)ai.classList.toggle("ok-input",d["c"+k]==1)}
+    if(changedByOther){box.classList.remove("fl");void box.offsetWidth;box.classList.add("fl")}
+  };
+  blk.paint=function(){
+    var who=blk.editors.map(function(p){return p.n}).join(", ");
+    blk.eb.classList.toggle("hidden",!who);
+    blk.eb.textContent=who?"✏️ "+who+(blk.editors.length>1?" modifient":" modifie")+" en ce moment":"";
+    box.classList.toggle("busy",!!who);
+    blk.by.textContent=blk.u?"Dernière modification : "+(blk.byname||"?")+" · "+atAgo(blk.u):"";
+  };
+  return blk;
+}
+
+/* ----- Vue d’un atelier ----- */
+async function openAtelier(id){
+  if(!ME||!dbRoot)return start();
+  atStop(); if(AL_UNSUB){AL_UNSUB();AL_UNSUB=null}
+  view="atelier";
+  var meta=null; try{var sn=await dbRoot.doc("ateliers/"+id).get(); meta=sn.exists&&sn.data()}catch(e){}
+  if(!meta)return atListView("Cet atelier n’existe plus.");
+  if(view!=="atelier")return;
+  var a=AT={id:id,name:meta.name||"Atelier",blocks:{},pend:{},tm:{},go:{},focus:"",pres:[],unsubs:[],first:true};
+  app.innerHTML='<div class="card">'+tabs("atelier")+'<div class="eyebrow">Atelier en direct</div><h1 class="title" id="atn"></h1>'+
+   '<p class="lead">Tout le monde modifie en même temps. Ce que tu écris est envoyé automatiquement, et tu vois les changements des autres arriver.</p>'+
+   '<div class="pchips" id="apr"></div><div class="live" id="aact"></div><div id="aqs"></div>'+
+   '<div class="row"><button class="btn ghost sm" id="aadd" type="button">+ Ajouter une question</button></div><div class="note" id="msg"></div>'+
+   '<div class="row">'+(isProf()?'<button class="btn" id="apub">Publier dans le dossier des quiz</button><button class="btn ghost" id="aplay">Publier et lancer une partie</button>':'')+'<button class="btn ghost" id="aback">Retour aux ateliers</button></div>'+
+   (isProf()?'':'<div class="note">Quand le quiz est prêt, demande à un professeur de le publier.</div>')+'</div>';
+  bindTabs(); $("atn").textContent=a.name;
+  $("aback").onclick=function(){atListView("")};
+  $("aadd").onclick=function(){dbRoot.doc("atq/"+id+"/q-"+Math.random().toString(36).slice(2,7)).set(atNewQ())};
+  a.beat=function(){
+    if(AT!==a)return;
+    if(view!=="atelier"){atStop();return}
+    dbRoot.doc("atp/"+id+"/"+ME.id).set({n:ME.prenom,t:Date.now(),f:a.focus||""}).catch(function(){});
+  };
+  a.beat(); a.hb=setInterval(a.beat,4000);
+  a.paintAll=function(){
+    var now=Date.now(), list=a.pres.filter(function(p){return now-(p.t||0)<25000});
+    var pr=$("apr"); if(!pr)return; pr.textContent="";
+    list.forEach(function(p){
+      var c=el('<span class="pc"><i></i><span></span></span>'); c.querySelector("i").style.background=atCol(p.id);
+      c.querySelector("span").textContent=(p.n||"?")+(p.id===ME.id?" (toi)":"");
+      if(p.id===ME.id)c.classList.add("me"); pr.appendChild(c);
+    });
+    var ids=Object.keys(a.blocks), order=Array.prototype.map.call($("aqs").children,function(c){return c});
+    var acts=[];
+    ids.forEach(function(qid){
+      var b=a.blocks[qid]; b.editors=list.filter(function(p){return p.f===qid&&p.id!==ME.id}); b.paint();
+      var n=order.indexOf(b.el)+1; b.editors.forEach(function(p){acts.push(p.n+" modifie la question "+n)});
+    });
+    var others=list.filter(function(p){return p.id!==ME.id});
+    $("aact").textContent=acts.length?"✏️ "+acts.join(" · "):(others.length?"👀 "+others.map(function(p){return p.n}).join(", ")+(others.length>1?" sont":" est")+" sur l’atelier.":"Tu es seul(e) pour l’instant : partage le nom de l’atelier avec les autres.");
+  };
+  a.tk=setInterval(function(){if(AT===a)a.paintAll()},1500);
+  a.unsubs.push(dbRoot.collection("atq/"+id).onSnapshot(function(sn){
+    if(AT!==a||!$("aqs"))return;
+    var docs=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(p,q){return (p.ord||0)-(q.ord||0)});
+    Object.keys(a.blocks).forEach(function(qid){if(!docs.some(function(x){return x.id===qid})){a.blocks[qid].el.remove();delete a.blocks[qid]}});
+    var list=$("aqs");
+    docs.forEach(function(x,n){
+      var b=a.blocks[x.id]; if(!b){b=a.blocks[x.id]=atBlock(a,x.id)}
+      b.set(x); b.qn.textContent="Question "+(n+1);
+      if(list.children[n]!==b.el)list.insertBefore(b.el,list.children[n]||null);
+    });
+    a.first=false; a.paintAll();
+  }));
+  a.unsubs.push(dbRoot.collection("atp/"+id).onSnapshot(function(sn){
+    if(AT!==a)return;
+    a.pres=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x});
+    a.paintAll();
+  }));
+  a.unsubs.push(dbRoot.doc("ateliers/"+id).onSnapshot(function(s){
+    if(AT!==a)return;
+    if(!s.exists){atListView("Cet atelier a été supprimé.");return}
+    var d=s.data(); if(d&&d.name&&d.name!==a.name){a.name=d.name;if($("atn"))$("atn").textContent=d.name}
+  }));
+  async function publier(lancer){
+    var btns=[$("apub"),$("aplay")]; btns.forEach(function(b){if(b)b.disabled=true});
+    var msg=$("msg"); msg.textContent="Vérification…";
+    var fin=function(t){msg.textContent=t;btns.forEach(function(b){if(b)b.disabled=false})};
+    try{
+      await atFlush(a);
+      var sn=await dbRoot.collection("atq/"+id).get();
+      var docs=sn.docs.map(function(d){return d.data()}).sort(function(p,q){return (p.ord||0)-(q.ord||0)}), items=[], n=0;
+      for(var i2=0;i2<docs.length;i2++){
+        var x=docs[i2], q=String(x.q||"").trim(); n++;
+        var blank=!q&&!x.a0&&!x.a1&&!x.a2&&!x.a3&&!x.x; if(blank){n--;continue}
+        if(!q)return fin("Question "+(i2+1)+" : écris la question.");
+        var tm={tm:x.m};
+        if(x.t==="vf")items.push(ml(tm,{q:q,vf:true,a:x.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"]}));
+        else if(x.t==="texte"){var ta=parseTexte(x.x);if(!ta.length)return fin("Question "+(i2+1)+" : écris la bonne réponse.");items.push(ml(tm,{q:q,t:"texte",a:ta}))}
+        else{
+          var ok=[],ko=[];
+          for(var k=0;k<4;k++){var tx=String(x["a"+k]||"").trim();if(!tx)return fin("Question "+(i2+1)+" : remplis les 4 réponses.");(x["c"+k]==1?ok:ko).push(tx)}
+          if(!ok.length)return fin("Question "+(i2+1)+" : coche au moins une bonne réponse.");
+          tm.c=ok.length; items.push(ml(tm,{q:q,a:ok.concat(ko)}));
+        }
+      }
+      if(!items.length)return fin("Ajoute au moins une question complète.");
+      var d=newDos(a.name,items); await saveDossier(d); DOSS.push(d);
+      if(lancer){lancerDepuisDossier(d,null);return}
+      fin("Publié dans le dossier des quiz (" +items.length+" question"+(items.length>1?"s":"")+"). L’atelier reste ouvert : tu peux continuer à le modifier.");
+    }catch(e){fin("Échec de la publication : "+errTxt(e))}
+  }
+  if($("apub"))$("apub").onclick=function(){publier(false)};
+  if($("aplay"))$("aplay").onclick=function(){publier(true)};
 }
 
 /* ---------- Démarrage ---------- */
@@ -2056,8 +2367,8 @@ function makeDb(){
     dbMain=db.doc("quiz/main");
     dbMain.onSnapshot(function(s){var d=s.exists&&s.data(),it=d&&lire(d.items);if(it&&it.length)QUESTIONS=(d.vf?it:it.concat(VFDEF.map(cp))).concat(d.nt?[]:NEWDEF.map(cp));refresh()});
     db.collection("parties").onSnapshot(function(snap){
-      PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",ia:parseInt(x.ia,10)>0?Math.min(30,parseInt(x.ia,10)):0,iatm:parseInt(x.iatm,10)>0?parseInt(x.iatm,10):0,t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
-      if(ME&&curParty&&curParty.id&&!PARTIES.some(function(x){return x.id===curParty.id})){kickParty();return}
+      PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",ia:parseInt(x.ia,10)>0?Math.min(30,parseInt(x.ia,10)):0,iatm:parseInt(x.iatm,10)>0?parseInt(x.iatm,10):0,ianiv:nivOf(x.ianiv),t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
+      if(ME&&curParty&&curParty.id&&!PARTIES.some(function(x){return x.id===curParty.id})&&!($("re")&&$("board"))){kickParty();return}
       if(ME&&view==="editor"&&target&&target.kind==="party"&&!PARTIES.some(function(x){return x.id===target.id})){partiesView("La partie a été supprimée.");return}
       if(pendingHash&&ME){pendingHash=false;fromHash()}else refresh();
     });
