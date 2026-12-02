@@ -392,25 +392,6 @@ img,video{max-width:100%}
 /* Récompenses */
 .chip.lock{opacity:.55; border-style:dashed}
 
-/* ---------- Pièces et boutique ---------- */
-.wallet{display:inline-flex; align-items:center; gap:8px; width:auto; font:inherit; font-family:var(--fh); font-size:15px; color:var(--ink); background:var(--field); border:1.5px solid var(--line); border-radius:999px; padding:6px 14px 6px 10px; cursor:pointer}
-.wallet b{font-size:18px}
-.wallet.static{cursor:default}
-.wallet:not(.static):hover{border-color:var(--accent)}
-.hm>.wallet{justify-self:start}
-.coin{flex:none; vertical-align:middle}
-.coin-line{font-weight:700; color:var(--accent); animation:cpop .5s cubic-bezier(.3,1.5,.5,1)}
-@keyframes cpop{from{transform:scale(.8); opacity:0}}
-.shop{display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:12px; margin-top:10px}
-.sitem{display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 10px; border:1.5px solid var(--line); border-radius:16px; background:var(--field); text-align:center}
-.sitem.own{border-color:var(--ok); background:var(--okbg)}
-.sav{line-height:0; border-radius:20px; overflow:hidden; max-width:100%}
-.sav svg{max-width:100%; height:auto}
-.sn{font-family:var(--fh); font-size:14px; line-height:1.2; min-height:2.4em; display:flex; align-items:center; justify-content:center}
-.sp{display:inline-flex; align-items:center; gap:5px; font-weight:700; min-height:22px}
-.sitem .btn{width:100%}
-@media (min-width:700px){.shop{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
-
 /* ---------- Questions à remettre dans l'ordre / à écrire ---------- */
 .opts.ordw,.opts.txtw{display:block}
 .ord-zone{min-height:66px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px; border:2px dashed var(--accent); border-radius:14px; background:var(--field)}
@@ -581,21 +562,7 @@ var OPT={
 var REC=[["cou","medaille","Médaille d’or"],["chap","sorcier","Chapeau de sorcier"],["lun","masque","Masque de super-héros"],["cou","cape","Cape de héros"],["chap","pirate","Chapeau de pirate"],["lun","lcoeur","Lunettes cœur"],["chap","toque","Toque de chef"],["cou","chaine","Chaîne en or"],["chap","viking","Casque de viking"],["lun","clown","Nez de clown"],["cou","foulard","Foulard rouge"],["chap","beret","Béret"],["lun","letoile","Lunettes étoiles"],["cou","lei","Collier de fleurs"],["chap","audio","Casque audio"],["lun","cacheoeil","Cache-œil de pirate"],["cou","arcenciel","Écharpe arc-en-ciel"],["chap","antennes","Antennes"],["lun","barbe","Grande barbe"],["chap","aureole","Auréole"]];
 var REC_IDX={}; REC.forEach(function(r,n){OPT[r[0]].push([r[2],r[1]]);REC_IDX[r[1]]=n});
 function nbDeb(){return Math.min(REC.length,((typeof ME!=="undefined"&&ME&&ME.gains)||[]).length)}
-function debloque(key){var n=REC_IDX[key];if(n!==undefined)return n<nbDeb();if(SHOP_IDX[key]!==undefined)return ((typeof ME!=="undefined"&&ME&&ME.achats)||[]).indexOf(key)>=0;return true}
-/* ---------- Boutique : 30 objets à acheter avec des pièces ---------- */
-var SHOP=[
- ["deco","larme","Larme",3],["deco","chat_d","Moustaches de chat",5],["deco","eclair","Éclair",6],
- ["lun","carrees","Lunettes carrées",8],["motif","etoiles","Fond étoilé",10],["motif","vagues","Fond vagues",12],
- ["chap","diable","Cornes de diable",14],["motif","briques","Fond briques",16],["motif","nuages","Fond nuages",18],
- ["motif","confettis","Fond confettis",20],["lun","ski","Lunettes de ski",22],["lun","plongee","Masque de plongée",25],
- ["cou","coquillages","Collier de coquillages",28],["chap","paille","Chapeau de paille",30],["chap","pnoel","Bonnet de Noël",34],
- ["cou","bouee","Bouée",38],["lun","visiere","Visière futuriste",42],["cou","perles","Collier de perles",46],
- ["chap","laurier","Couronne de laurier",50],["tenue","foot","Maillot de foot",55],["tenue","kimono","Kimono",60],
- ["chap","pompier","Casque de pompier",65],["chap","mortier","Chapeau de diplômé",70],["cou","diamant","Pendentif diamant",75],
- ["tenue","labo","Blouse de laboratoire",80],["tenue","cuir","Veste en cuir",90],["tenue","noel","Pull de Noël",100],
- ["tenue","corsaire","Tenue de corsaire",110],["tenue","armure","Armure de chevalier",120],["tenue","astro","Combinaison d’astronaute",150]
-];
-var SHOP_IDX={}; SHOP.forEach(function(r,n){OPT[r[0]].push([r[2],r[1]]);SHOP_IDX[r[1]]=n});
+function debloque(key){var n=REC_IDX[key];return n===undefined||n<nbDeb()}
 var LISTE={}; Object.keys(OPT).forEach(function(k){LISTE[k]=OPT[k].map(function(o){return o[1]})});
 var COUL=[["Orange","#ffb15c"],["Rouge","#f58a8a"],["Rose","#f7a1c4"],["Violet","#c3a4f2"],["Bleu","#7cc4f5"],["Turquoise","#7fe0d4"],["Vert","#8fdc9f"],["Citron","#c9e87a"],["Jaune","#f7df6b"],["Marron","#c68a53"],["Beige","#ecd5b0"],["Blanc","#f6f6f6"],["Gris","#cbd2e1"],["Anthracite","#5b667d"],["Noir","#2b3350"]];
 var FONDS=[["Blanc","#ffffff"],["Bleu clair","#dcefff"],["Vert clair","#dff5e5"],["Rose clair","#fde4ee"],["Jaune clair","#fff4cc"],["Violet clair","#ece3fb"],["Gris clair","#eceff5"],["Orange clair","#ffe6cc"],["Marine","#14213d"],["Vert foncé","#1d5b43"]];
@@ -627,11 +594,6 @@ function avatar(c,w){
   else if(c.motif==="rayures")h+='<pattern id="pt'+n+'" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="'+pc+'"/></pattern>';
   else if(c.motif==="damier")h+='<pattern id="pt'+n+'" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="'+pc+'"/><rect x="12" y="12" width="12" height="12" fill="'+pc+'"/></pattern>';
   else if(c.motif==="conteneurs")h+='<pattern id="pt'+n+'" width="34" height="20" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="30" height="16" rx="2" fill="none" stroke="'+pc+'" stroke-width="1.6"/><path d="M9 2V18M16 2V18M23 2V18" stroke="'+pc+'" stroke-width="1.2"/></pattern>';
-  else if(c.motif==="etoiles")h+='<pattern id="pt'+n+'" width="28" height="28" patternUnits="userSpaceOnUse"><path transform="translate(14 14) scale(1.3)" d="M0 -6L1.8 -1.9L6.3 -1.6L2.9 1.2L4 5.6L0 3.2L-4 5.6L-2.9 1.2L-6.3 -1.6L-1.8 -1.9Z" fill="'+pc+'"/></pattern>';
-  else if(c.motif==="vagues")h+='<pattern id="pt'+n+'" width="24" height="14" patternUnits="userSpaceOnUse"><path d="M0 7Q6 1 12 7T24 7" fill="none" stroke="'+pc+'" stroke-width="2"/></pattern>';
-  else if(c.motif==="briques")h+='<pattern id="pt'+n+'" width="32" height="16" patternUnits="userSpaceOnUse"><path d="M0 .8H32M0 8.8H32M16 .8V8.8M0 8.8V16M32 8.8V16" fill="none" stroke="'+pc+'" stroke-width="1.6"/></pattern>';
-  else if(c.motif==="nuages")h+='<pattern id="pt'+n+'" width="56" height="36" patternUnits="userSpaceOnUse"><g fill="'+pc+'"><circle cx="14" cy="14" r="6"/><circle cx="21" cy="11" r="7"/><circle cx="28" cy="14" r="6"/><rect x="12" y="14" width="18" height="6" rx="3"/></g></pattern>';
-  else if(c.motif==="confettis")h+='<pattern id="pt'+n+'" width="34" height="34" patternUnits="userSpaceOnUse"><g fill="'+pc+'"><rect x="4" y="5" width="7" height="3" transform="rotate(30 7 6)"/><circle cx="24" cy="9" r="2.2"/><rect x="18" y="22" width="7" height="3" transform="rotate(-40 21 23)"/><circle cx="7" cy="27" r="2"/></g></pattern>';
   h+='</defs><g clip-path="url(#cl'+n+')"><rect width="100" height="100" fill="'+fd+'"/>';
   if(c.motif!=="uni")h+='<rect width="100" height="100" fill="url(#pt'+n+')"/>';
   /* corps et tenue */
@@ -643,14 +605,6 @@ function avatar(c,w){
   else if(T==="sweat")h+='<path d="'+B+'" fill="'+tc+'" '+k+'/><path d="M33 76Q50 90 67 76" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="5" stroke-linecap="round"/><path d="M45 85V95M55 85V95" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><path d="M34 97Q50 90 66 97" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>';
   else if(T==="maillot")h+='<path d="'+B+'" fill="'+tc+'" '+k+'/><path d="M22 83H78M18 90H82M14 97H86" stroke="rgba(255,255,255,.75)" stroke-width="3.5"/>';
   else if(T==="blouse")h+='<path d="'+B+'" fill="#3a56d4" '+k+'/><path d="M36 100V80M64 100V80" stroke="rgba(255,255,255,.35)" stroke-width="3"/><rect x="43" y="89" width="14" height="10" rx="2" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2"/>';
-  else if(T==="kimono")h+='<path d="'+B+'" fill="#c1121f" '+k+'/><path d="M37 74L50 100L63 74" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/><rect x="22" y="91" width="56" height="9" fill="#26263f"/><circle cx="29" cy="84" r="2.2" fill="#ffd1dc"/><circle cx="72" cy="83" r="2.2" fill="#ffd1dc"/><circle cx="24" cy="76" r="1.6" fill="#ffd1dc"/>';
-  else if(T==="foot")h+='<path d="'+B+'" fill="'+tc+'" '+k+'/><path d="M41 74Q50 82 59 74" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/><path d="M16 88H25M75 88H84M14 95H24M76 95H86" stroke="rgba(255,255,255,.6)" stroke-width="2.6"/><text x="50" y="96" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="800" fill="#ffffff">10</text>';
-  else if(T==="labo")h+='<path d="'+B+'" fill="#f4f7fb" '+k+'/><path d="M40 74L50 92L60 74" fill="none" stroke="#c9d3e3" stroke-width="2.6" stroke-linejoin="round"/><path d="M50 92V100" stroke="#c9d3e3" stroke-width="2.2"/><rect x="63" y="88" width="11" height="9" rx="1.5" fill="none" stroke="#c9d3e3" stroke-width="2"/><path d="M67 85V90" stroke="#e63946" stroke-width="2.4" stroke-linecap="round"/><path d="M70 85V90" stroke="#2f6fed" stroke-width="2.4" stroke-linecap="round"/>';
-  else if(T==="cuir")h+='<path d="'+B+'" fill="#1f1f2b" '+k+'/><path d="M50 79V100" stroke="#9aa3b5" stroke-width="2.2"/><path d="M39 74L47 90M61 74L53 90" stroke="#3b3b52" stroke-width="3.4" stroke-linecap="round"/><circle cx="31" cy="90" r="1.6" fill="#9aa3b5"/><circle cx="69" cy="90" r="1.6" fill="#9aa3b5"/><path d="M24 84L30 80" stroke="#9aa3b5" stroke-width="2"/>';
-  else if(T==="noel")h+='<path d="'+B+'" fill="#d62828" '+k+'/><path d="M13 93H87" stroke="#ffffff" stroke-width="5"/><path d="M50 79L41 91H59Z" fill="#2a9d44"/><path d="M50 84L38 96H62Z" fill="#2a9d44"/>'+star(50,78,.55,"#f7c600")+'<circle cx="29" cy="85" r="1.6" fill="#ffffff"/><circle cx="72" cy="86" r="1.6" fill="#ffffff"/><circle cx="22" cy="96" r="1.6" fill="#ffffff"/>';
-  else if(T==="corsaire")h+='<path d="'+B+'" fill="#ffffff" '+k+'/><path d="M14 84H86M12 90H88" stroke="#26263f" stroke-width="3.2"/><path d="M36 74L50 88L64 74" fill="none" stroke="#26263f" stroke-width="3" stroke-linejoin="round"/><rect x="11" y="95" width="78" height="5" fill="#e63946"/>';
-  else if(T==="armure")h+='<path d="'+B+'" fill="#aab4c4" '+k+'/><path d="M30 80Q50 92 70 80V100H30Z" fill="#c9d1de"/><path d="M50 84V100" stroke="#8d98ab" stroke-width="2.4"/><ellipse cx="19" cy="85" rx="9" ry="6" fill="#8d98ab" '+kt+'/><ellipse cx="81" cy="85" rx="9" ry="6" fill="#8d98ab" '+kt+'/><circle cx="38" cy="90" r="1.8" fill="#8d98ab"/><circle cx="62" cy="90" r="1.8" fill="#8d98ab"/>';
-  else if(T==="astro")h+='<path d="'+B+'" fill="#eef1f7" '+k+'/><path d="M34 76Q50 88 66 76" fill="none" stroke="#2f6fed" stroke-width="5" stroke-linecap="round"/><rect x="39" y="88" width="22" height="10" rx="2.5" fill="#26304f"/><circle cx="45" cy="93" r="2.2" fill="#e63946"/><circle cx="52" cy="93" r="2.2" fill="#2a9d44"/><circle cx="57" cy="93" r="1.6" fill="#f7c600"/><rect x="18" y="86" width="12" height="7" rx="1.5" fill="#2f6fed"/><path d="M20 89.5H28" stroke="#ffffff" stroke-width="1.6"/>';
   h+='<ellipse cx="50" cy="77" rx="19" ry="5" fill="rgba(0,0,0,.1)"/><g transform="translate(9 2) scale(.82)">';
   /* derrière la tête */
   if(sp==="chat")h+=S('path','d="M24 46L26 14L48 32Z"')+S('path','d="M76 46L74 14L52 32Z"')+'<path d="M30 38L30 24L40 32Z" fill="#ffb3c7"/><path d="M70 38L70 24L60 32Z" fill="#ffb3c7"/>';
@@ -716,9 +670,6 @@ function avatar(c,w){
   else if(D==="peinture")h+='<path d="M29 62H41M29 67H41M59 62H71M59 67H71" stroke="#4361ee" stroke-width="2.6" stroke-linecap="round"/>';
   else if(D==="etoile")h+=star(70,64,1,"#f7c600");
   else if(D==="coeurs")h+=heart(30,66,.8,"#ff4d6d")+heart(70,66,.8,"#ff4d6d");
-  if(D==="chat_d")h+='<path d="M24 62L37 64M24 68L37 67M76 62L63 64M76 68L63 67" stroke="'+I+'" stroke-width="1.8" stroke-linecap="round" fill="none"/>';
-  else if(D==="eclair")h+='<path d="M69 55L62 66H67L63 77L75 63H69.5L73 55Z" fill="#f7c600" stroke="'+I+'" stroke-width="1.2" stroke-linejoin="round"/>';
-  else if(D==="larme")h+='<path d="M33 61Q29 68 33 71Q37 68 33 61Z" fill="#7cd3ff" stroke="#2f6fed" stroke-width="1.2"/>';
   /* bouche */
   if(bo==="sourire")h+='<path d="M41 71Q50 79 59 71" fill="none" '+km+'/>';
   else if(bo==="grand")h+='<path d="M39 69Q50 86 61 69Z" fill="#5c1a2b"/><path d="M44 77Q50 72 56 77Q50 82 44 77Z" fill="#ff7a9c"/>';
@@ -743,10 +694,6 @@ function avatar(c,w){
   else if(L==="letoile")h+=star(40,54,1.5,"rgba(247,198,0,.6)")+star(60,54,1.5,"rgba(247,198,0,.6)")+'<path d="M48 54h4" '+kl+'/>';
   else if(L==="cacheoeil")h+='<path d="M27 41L73 63" fill="none" stroke="'+I+'" stroke-width="2.4"/><ellipse cx="60" cy="54" rx="9" ry="8" fill="'+I+'"/>';
   else if(L==="barbe")h+='<path d="M31 68Q30 94 50 95Q70 94 69 68Q62 82 50 82Q38 82 31 68Z" fill="#6b3f1d" '+k+'/>';
-  if(L==="carrees")h+='<rect x="28" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,.3)" stroke="'+I+'" stroke-width="3"/><rect x="52" y="46" width="20" height="15" rx="3" fill="rgba(255,255,255,.3)" stroke="'+I+'" stroke-width="3"/><path d="M48 52H52" stroke="'+I+'" stroke-width="3"/>';
-  else if(L==="ski")h+='<path d="M22 54H12M78 54H88" stroke="#e63946" stroke-width="5" stroke-linecap="round"/><rect x="22" y="43" width="56" height="22" rx="10" fill="rgba(70,150,255,.55)" stroke="'+I+'" stroke-width="3"/><path d="M30 49L38 49" stroke="rgba(255,255,255,.7)" stroke-width="2.4" stroke-linecap="round"/>';
-  else if(L==="plongee")h+='<path d="M26 54H14M74 54H86" stroke="#14213d" stroke-width="4" stroke-linecap="round"/><path d="M26 49Q26 44 32 44H68Q74 44 74 49V58Q74 67 66 67H58Q54 67 52 60H48Q46 67 42 67H34Q26 67 26 58Z" fill="rgba(110,220,255,.4)" stroke="#2f6fed" stroke-width="3.2" stroke-linejoin="round"/>';
-  else if(L==="visiere")h+='<rect x="22" y="46" width="56" height="14" rx="7" fill="rgba(0,229,255,.55)" stroke="'+I+'" stroke-width="2.6"/><path d="M30 51H44" stroke="rgba(255,255,255,.8)" stroke-width="2.2" stroke-linecap="round"/><circle cx="19" cy="53" r="2.4" fill="#ff4d6d"/><circle cx="81" cy="53" r="2.4" fill="#7cf29a"/>';
   /* chapeau */
   var H=c.chap;
   if(H==="casque")h+='<path d="M24 42Q50 4 76 42Z" fill="#f7c600" '+k+'/><rect x="20" y="40" width="60" height="7" rx="3" fill="#f7c600" '+k+'/>';
@@ -767,12 +714,6 @@ function avatar(c,w){
   else if(H==="audio")h+='<path d="M24 52Q24 14 50 14Q76 14 76 52" fill="none" stroke="#26263f" stroke-width="6" stroke-linecap="round"/><rect x="17" y="46" width="12" height="20" rx="5" fill="#e63946" '+k+'/><rect x="71" y="46" width="12" height="20" rx="5" fill="#e63946" '+k+'/>';
   else if(H==="antennes")h+='<path d="M40 38Q36 22 32 14M60 38Q64 22 68 14" fill="none" stroke="#14213d" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="13" r="5" fill="#f7c600" '+k+'/><circle cx="68" cy="13" r="5" fill="#ff4d6d" '+k+'/>';
   else if(H==="aureole")h+='<ellipse cx="50" cy="14" rx="19" ry="5" fill="none" stroke="#ffd84d" stroke-width="4.5"/><ellipse cx="50" cy="12.8" rx="19" ry="4.6" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.2"/>';
-  if(H==="paille")h+='<ellipse cx="50" cy="43" rx="40" ry="8" fill="#e8c36a" stroke="rgba(0,0,0,.2)" stroke-width="1.4"/><path d="M32 42Q32 18 50 18Q68 18 68 42Z" fill="#f0d27f" stroke="rgba(0,0,0,.2)" stroke-width="1.4"/><rect x="32" y="33" width="36" height="6" fill="#e63946"/>';
-  else if(H==="pnoel")h+='<path d="M26 42Q26 14 52 12Q74 14 74 42Z" fill="#e63946" '+k+'/><rect x="22" y="37" width="56" height="11" rx="5.5" fill="#ffffff" '+k+'/><circle cx="58" cy="11" r="6" fill="#ffffff" '+k+'/>';
-  else if(H==="mortier")h+='<path d="M34 34V46Q50 54 66 46V34Z" fill="#26263f" '+k+'/><path d="M16 29L50 15L84 29L50 43Z" fill="#26263f" '+k+'/><path d="M50 29L77 34V48" fill="none" stroke="#f7c600" stroke-width="2.4" stroke-linecap="round"/><circle cx="77" cy="50" r="3.2" fill="#f7c600"/>';
-  else if(H==="pompier")h+='<rect x="46" y="9" width="8" height="9" rx="2" fill="#d62828" '+k+'/><path d="M26 44Q26 16 50 16Q74 16 74 44Z" fill="#d62828" '+k+'/><path d="M18 47Q50 56 82 47L74 41H26Z" fill="#b01e1e" '+k+'/><path d="M43 24H57V34L50 39L43 34Z" fill="#f7c600" '+k+'/>';
-  else if(H==="diable")h+='<path d="M31 42Q20 24 32 12Q33 28 43 36Z" fill="#e63946" '+k+'/><path d="M69 42Q80 24 68 12Q67 28 57 36Z" fill="#e63946" '+k+'/>';
-  else if(H==="laurier")[[27,43,-70],[30,35,-52],[36,29,-30],[43,25,-10],[73,43,70],[70,35,52],[64,29,30],[57,25,10],[50,23,0]].forEach(function(f){h+='<ellipse cx="'+f[0]+'" cy="'+f[1]+'" rx="7" ry="3.2" transform="rotate('+f[2]+' '+f[0]+' '+f[1]+')" fill="#3fa34d" stroke="rgba(0,0,0,.2)" stroke-width="1"/>'});
   /* cou */
   var N=c.cou;
   if(N==="noeud")h+='<path d="M50 90L35 81L35 99Z M50 90L65 81L65 99Z" fill="#e63946" '+k+'/><circle cx="50" cy="90" r="4" fill="#e63946" '+k+'/>';
@@ -787,10 +728,6 @@ function avatar(c,w){
   else if(N==="foulard")h+='<path d="M29 81L71 81L50 99Z" fill="#e63946" '+k+'/><circle cx="41" cy="85" r="1.4" fill="#ffffff"/><circle cx="50" cy="84" r="1.4" fill="#ffffff"/><circle cx="59" cy="85" r="1.4" fill="#ffffff"/><circle cx="50" cy="91" r="1.4" fill="#ffffff"/>';
   else if(N==="lei")[[31,82,"#ff8fab"],[36,87.5,"#f7c600"],[42,91.5,"#c3a4f2"],[50,93.5,"#ff8fab"],[58,91.5,"#f7c600"],[64,87.5,"#c3a4f2"],[69,82,"#ff8fab"]].forEach(function(f){h+='<circle cx="'+f[0]+'" cy="'+f[1]+'" r="4.6" fill="'+f[2]+'" '+kt+'/><circle cx="'+f[0]+'" cy="'+f[1]+'" r="1.5" fill="#ffffff"/>'});
   else if(N==="arcenciel")h+='<rect x="26" y="82" width="48" height="11" rx="5" fill="#f7c600" '+k+'/><rect x="29" y="82.8" width="42" height="3.2" rx="1.5" fill="#e63946"/><rect x="29" y="89.7" width="42" height="3" rx="1.5" fill="#2f6fed"/><rect x="60" y="86" width="10" height="17" rx="3" fill="#2f6fed" '+k+'/>';
-  if(N==="perles")[[32,83],[37,88],[43,92],[50,94],[57,92],[63,88],[68,83]].forEach(function(f){h+='<circle cx="'+f[0]+'" cy="'+f[1]+'" r="3.6" fill="#fffaf0" stroke="rgba(0,0,0,.25)" stroke-width="1"/>'});
-  else if(N==="diamant")h+='<path d="M32 83Q50 98 68 83" fill="none" stroke="#c9ced8" stroke-width="2.4" stroke-linecap="round"/><path d="M50 90L56 96L50 104L44 96Z" fill="#7de3ff" stroke="'+I+'" stroke-width="1.4" stroke-linejoin="round"/><path d="M44 96H56" stroke="#ffffff" stroke-width="1.2"/>';
-  else if(N==="bouee")h+='<path d="M22 84Q50 112 78 84" fill="none" stroke="#14213d" stroke-width="11" stroke-linecap="round"/><path d="M22 84Q50 112 78 84" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/><path d="M22 84Q50 112 78 84" fill="none" stroke="#e63946" stroke-width="8" stroke-linecap="round" stroke-dasharray="9 9"/>';
-  else if(N==="coquillages"){[[32,83,"#ffd1dc"],[37,88,"#ffe8cc"],[43,92,"#ffd1dc"],[57,92,"#ffe8cc"],[63,88,"#ffd1dc"],[68,83,"#ffe8cc"]].forEach(function(f){h+='<circle cx="'+f[0]+'" cy="'+f[1]+'" r="3.4" fill="'+f[2]+'" stroke="rgba(0,0,0,.28)" stroke-width="1"/>'});h+='<path d="M50 92L43 103Q50 108 57 103Z" fill="#ffd1dc" stroke="'+I+'" stroke-width="1.3"/><path d="M50 93V105M46 94L45 104M54 94L55 104" stroke="rgba(0,0,0,.25)" stroke-width="1"/>'}
   return h+'</g></g></svg>';
 }
 function yard(){
@@ -801,7 +738,7 @@ function yard(){
   return h+'<path class="gr" d="M0 101H520"/></svg>';
 }
 function actif(){var l=(ME&&ME.persos)||[];return l.filter(function(c){return c.id===ME.actif})[0]||l[0]||null}
-async function loadPersos(){try{var sn=await dbRoot.doc("personnages/"+ME.id).get(),d=sn.exists&&sn.data();ME.persos=d?(lire(d.liste)||[]):[];ME.actif=(d&&d.actif)||"";ME.gains=d?(lire(d.gains)||[]):[];ME.pieces=d?(parseInt(d.pieces,10)||0):0;ME.achats=d?(lire(d.achats)||[]):[]}catch(e){ME.persos=[];ME.actif="";ME.gains=[];ME.pieces=0;ME.achats=[]}}
+async function loadPersos(){try{var sn=await dbRoot.doc("personnages/"+ME.id).get(),d=sn.exists&&sn.data();ME.persos=d?(lire(d.liste)||[]):[];ME.actif=(d&&d.actif)||"";ME.gains=d?(lire(d.gains)||[]):[]}catch(e){ME.persos=[];ME.actif="";ME.gains=[]}}
 function savePersos(){return dbRoot.doc("personnages/"+ME.id).update({liste:JSON.stringify(ME.persos),actif:ME.actif||""})}
 function persView(msg){
   if(!ME)return authView(""); view="pers"; msg=typeof msg==="string"?msg:"";
@@ -848,7 +785,7 @@ function persEditor(c0,isNew){
       list.forEach(function(o){
         var b=document.createElement("button"); b.className="chip"+(isCol?" sw":"")+(c[key]===o[1]?" on":"");
         if(isCol){b.style.background=o[1];b.title=o[0];b.setAttribute("aria-label",o[0])}else{b.textContent=(debloque(o[1])?"":"🔒 ")+o[0];if(!debloque(o[1]))b.classList.add("lock")}
-        b.onclick=function(){if(!isCol&&!debloque(o[1])){$("msg").textContent="🔒 "+o[0]+" : "+(SHOP_IDX[o[1]]!==undefined?"à acheter dans la boutique ("+SHOP[SHOP_IDX[o[1]]][3]+" pièces).":"gagne une partie en 1re place pour le débloquer.");return}$("msg").textContent="";c[key]=o[1];pv();Array.prototype.forEach.call(row.children,function(x){x.classList.remove("on")});b.classList.add("on")};
+        b.onclick=function(){if(!isCol&&!debloque(o[1])){$("msg").textContent="🔒 "+o[0]+" : gagne une partie en 1re place pour le débloquer.";return}$("msg").textContent="";c[key]=o[1];pv();Array.prototype.forEach.call(row.children,function(x){x.classList.remove("on")});b.classList.add("on")};
         row.appendChild(b);
       });
       if(isCol){
@@ -1019,10 +956,10 @@ function start(){
   view="home";curParty=null;i=0;score=0;
   app.innerHTML='<div class="card hm">'+tabs("home")+
    '<div class="hero"><div class="hav" id="m-av" title="Mon personnage">'+avatar(actif(),96)+'</div><div><div class="eyebrow" id="m-hi"></div><h1 class="title">Quiz sur la <span class="hl">logistique</span></h1></div></div>'+
-   (isProf()?'':'<button class="wallet" id="m-wal" title="Ouvrir la boutique"></button>')+'<p class="lead" id="m-ph"></p>'+
+   '<p class="lead" id="m-ph"></p>'+
    (isAdmin?'<button class="ob" id="m-new"><span class="ic2">➕</span><span><b>Créer un quiz</b><small>Ajoute tes questions et invite les joueurs</small></span></button>':'')+
    '<button class="ob" id="m-join"><span class="ic2">👥</span><span><b>'+(isProf()?"Voir les parties":"Rejoindre une partie")+'</b><small>'+(isProf()?"Suis le classement en direct (les professeurs ne jouent pas)":"Avec un lien ou un code")+'</small></span></button>'+
-   '<div class="row" style="margin-top:4px"><button class="btn ghost" style="flex:1;min-width:140px" id="m-pers">Mon personnage</button>'+(isProf()?'':'<button class="btn ghost" style="flex:1;min-width:140px" id="m-shop">🛒 Boutique</button>')+'<button class="btn ghost" style="flex:1;min-width:140px" id="m-rules">Règles du jeu</button>'+(isProf()?'<button class="btn ghost" style="flex:1;min-width:140px" id="m-acc">Comptes créés</button>':'')+'</div>'+yard()+'</div>';
+   '<div class="row" style="margin-top:4px"><button class="btn ghost" style="flex:1;min-width:140px" id="m-pers">Mon personnage</button><button class="btn ghost" style="flex:1;min-width:140px" id="m-rules">Règles du jeu</button>'+(isProf()?'<button class="btn ghost" style="flex:1;min-width:140px" id="m-acc">Comptes créés</button>':'')+'</div>'+yard()+'</div>';
   $("m-ph").textContent=phrase();
   $("m-hi").textContent="Salut "+ME.prenom+" !"+(isProf()?" · Professeur":"");
   bindTabs();
@@ -1030,8 +967,6 @@ function start(){
   $("m-rules").onclick=rules; $("m-pers").onclick=function(){persView("")}; $("m-av").onclick=function(){persView("")};
   if($("m-new"))$("m-new").onclick=function(){creerView("")};
   if($("m-acc"))$("m-acc").onclick=function(){accView("")};
-  if($("m-wal")){var pz=ME.pieces||0;$("m-wal").innerHTML=coinIcon(20)+'<b>'+pz+'</b> pièce'+(pz>1?"s":"");$("m-wal").onclick=function(){shopView("")}}
-  if($("m-shop"))$("m-shop").onclick=function(){shopView("")};
   setTimeout(cadeauxSiPossible,500);
 }
 async function chargerReglages(){
@@ -1076,7 +1011,7 @@ function creerView(msg){
 }
 function rules(){
   app.innerHTML='<div class="card">'+tabs("home")+'<div class="eyebrow">Règles du jeu</div><h1 class="title">Comment ça marche ?</h1><p class="lead"></p>'+
-   '<ul class="rules"><li>Le nombre de réponses proposées dépend de la partie. Certaines questions sont des vrai ou faux, d’autres ont une ou plusieurs bonnes réponses.</li><li>La correction s’affiche juste après ton choix.</li><li>Question à une seule bonne réponse = 1 point.</li><li>Vrai ou faux = 2 points.</li><li>Question à plusieurs bonnes réponses = 1 point par bonne réponse cochée (une réponse fausse cochée retire 1 point, sans descendre sous 0).</li><li>Bonus de rapidité (parties) : le premier à répondre juste gagne 3 points en plus, le deuxième 2 points, le troisième 1 point.</li><li>Termine 1er d’une partie : tu gagnes un cadeau à ouvrir (un accessoire pour ton personnage, il y en a 20).</li><li>À la fin d’une partie, les 3 premiers gagnent des pièces : 10 pour le 1er, 5 pour le 2e, 2 pour le 3e.</li><li>Dépense tes pièces dans la boutique : 30 objets (tenues, chapeaux, lunettes…) à des prix différents.</li><li>Pour jouer une partie précise, utilise son lien ou son code dans l’onglet Parties.</li></ul>'+
+   '<ul class="rules"><li>Le nombre de réponses proposées dépend de la partie. Certaines questions sont des vrai ou faux, d’autres ont une ou plusieurs bonnes réponses.</li><li>La correction s’affiche juste après ton choix.</li><li>Question à une seule bonne réponse = 1 point.</li><li>Vrai ou faux = 2 points.</li><li>Question à plusieurs bonnes réponses = 1 point par bonne réponse cochée (une réponse fausse cochée retire 1 point, sans descendre sous 0).</li><li>Bonus de rapidité (parties) : le premier à répondre juste gagne 3 points en plus, le deuxième 2 points, le troisième 1 point.</li><li>Termine 1er d’une partie (avec au moins un autre joueur) : tu débloques un nouvel accessoire pour ton personnage. Il y en a 20 à gagner.</li><li>Pour jouer une partie précise, utilise son lien ou son code dans l’onglet Parties.</li></ul>'+
    '<div class="row"><button class="btn" id="b">Retour au menu</button></div></div>';
   bindTabs();$("b").onclick=start;
 }
@@ -1606,7 +1541,7 @@ function end(){
    '<div class="stars">'+[0,1,2].map(function(k){return starSvg(k<ns,k)}).join("")+'</div>'+
    '<div class="eyebrow">'+(curParty?esc(curParty.name):"Résultat")+'</div><h1 class="title">'+m+'</h1>'+
    '<div class="score"><span id="sc">0</span><small> / '+tot+'</small></div><div class="pct">'+pc+' % de réussite</div>'+(BON>0?'<div class="pct">+ '+pl(BON)+' de rapidité · total : '+score+'</div>':'')+'</div>'+
-   '<div class="note" id="cst" style="text-align:center;margin:12px 0 0"></div><div class="note" id="vst" style="text-align:center;margin:4px 0 0"></div><h3 class="sect">Classement</h3><div class="note" id="board">Chargement du classement…</div>'+
+   '<div class="note" id="vst" style="text-align:center;margin:12px 0 0"></div><h3 class="sect">Classement</h3><div class="note" id="board">Chargement du classement…</div>'+
    '<div class="row" style="justify-content:center"><button class="btn" id="re">Rejouer</button><button class="btn ghost" id="mn">Menu d’accueil</button></div></div>';
   $("re").onclick=function(){play(curParty)}; $("mn").onclick=start;
   countUp(base);
@@ -1626,100 +1561,33 @@ async function enregistrerVictoire(key){
   g.push(key); await ref.update({gains:JSON.stringify(g)}); ME.gains=g;
   return g.length-1;
 }
-function cst(tok,t){var e=$("cst");if(e&&tok===VTOK){e.textContent=t||"";e.classList.toggle("coin-line",!!t&&t.indexOf("+")>=0)}}
-function pcs(n){return n+" pièce"+(n>1?"s":"")}
-var PIECES_RANG=[10,5,2];
-async function crediterPieces(key,n){
-  var ref=dbRoot.doc("personnages/"+ME.id), sn=await ref.get(), d=(sn.exists&&sn.data())||{}, paye=lire(d.paye)||[], tot=parseInt(d.pieces,10)||0;
-  ME.pieces=tot;
-  if(paye.indexOf(key)>=0)return {dup:true,total:tot};
-  paye.push(key); if(paye.length>150)paye=paye.slice(-150);
-  tot+=n; await ref.update({pieces:tot,paye:JSON.stringify(paye)}); ME.pieces=tot;
-  return {dup:false,total:tot};
-}
 function suivreVictoire(){
   var tok=++VTOK;
   if(!ME||isProf())return;
-  if(!(curParty&&curParty.id)){
-    cst(tok,"🪙 Les pièces se gagnent dans une partie : 10 pour le 1er, 5 pour le 2e, 2 pour le 3e.");
-    vst(tok,"🎁 Le cadeau se gagne en finissant 1er d’une partie (pas en jouant seul).");return}
+  if(!(curParty&&curParty.id)){vst(tok,"🎁 Les cadeaux se gagnent en finissant 1er d’une partie (pas en jouant seul).");return}
   if(!dbRoot)return;
-  var id=curParty.id, cmsg=null; cst(tok,"🪙 On calcule ta place…"); vst(tok,"");
+  var id=curParty.id; vst(tok,"🎁 On vérifie si tu as gagné un cadeau…");
   (async function tour(n,er){
     try{
       var q=await dbRoot.collection("scores").where("partie","==",id).get(), all=q.docs.map(function(d){return d.data()});
       var fin=all.filter(function(r){return r.fini!==false}).sort(function(a,b){return b.points-a.points||a.t-b.t});
       var moi=all.filter(function(r){return r.uid===ME.id})[0];
-      if(fin.length<all.length&&n<30){cst(tok,"🪙 On attend que les autres joueurs terminent ("+fin.length+" / "+all.length+")…");return setTimeout(function(){tour(n+1,0)},3000)}
-      var rang=fin.map(function(r){return r.uid}).indexOf(ME.id);
-      if(!moi||rang<0){cst(tok,"");return}
-      var key=id+"~"+(moi.m||0), gain=PIECES_RANG[rang]||0, rtxt=rang===0?"1er":(rang+1)+"e";
-      if(gain>0){
-        var cr=await crediterPieces(key,gain);
-        if(!cr.dup)cmsg="🪙 Tu es "+rtxt+" : +"+pcs(gain)+" ! Tu as maintenant "+pcs(cr.total)+".";
-        cst(tok,cmsg||"🪙 Tu as déjà reçu les pièces de cette partie (tu as "+pcs(cr.total)+").");
-      }else cst(tok,"🪙 Tu es "+rtxt+" : seuls les 3 premiers gagnent des pièces (10, 5 et 2).");
-      if(rang!==0){vst(tok,"🎁 Pas de cadeau cette fois : il faut finir 1er de la partie. Retente ta chance !");return}
-      var k=await enregistrerVictoire(key);
+      if(fin.length<all.length&&n<30){vst(tok,"🎁 On attend que les autres joueurs terminent ("+fin.length+" / "+all.length+")…");return setTimeout(function(){tour(n+1,0)},3000)}
+      if(!moi||!fin.length)return vst(tok,"");
+      if(fin[0].uid!==ME.id)return vst(tok,"Pas de cadeau cette fois : il faut finir 1er de la partie. Retente ta chance !");
+      var k=await enregistrerVictoire(id+"~"+(moi.m||0));
       if(k===-1)return vst(tok,"🎁 Tu as déjà reçu le cadeau de cette partie.");
-      if(k===-2)return vst(tok,"🏆 Bravo, tu as déjà débloqué les "+REC.length+" accessoires cadeaux !");
+      if(k===-2)return vst(tok,"🏆 Bravo, tu as déjà débloqué les "+REC.length+" accessoires !");
       vst(tok,"🎁 Tu as gagné un cadeau ! Il arrive…");
       cadAjouter(k);
       setTimeout(cadeauxSiPossible,Math.max(600,4500-(Date.now()-END_T)));
     }catch(e){
       if(er<3)return setTimeout(function(){tour(n,er+1)},2500);
-      cst(tok,"⚠️ Impossible d’enregistrer ta place ("+errTxt(e)+"). Vérifie ta connexion.");
+      vst(tok,"⚠️ Impossible d’enregistrer ta victoire ("+errTxt(e)+"). Vérifie ta connexion.");
     }
   })(0,0);
 }
-async function acheterItem(key){
-  var it=SHOP[SHOP_IDX[key]], ref=dbRoot.doc("personnages/"+ME.id), sn=await ref.get(), d=(sn.exists&&sn.data())||{};
-  var ach=lire(d.achats)||[], pieces=parseInt(d.pieces,10)||0;
-  ME.achats=ach; ME.pieces=pieces;
-  if(ach.indexOf(key)>=0)return "deja";
-  if(pieces<it[3])return "manque";
-  ach.push(key); pieces-=it[3];
-  await ref.update({pieces:pieces,achats:JSON.stringify(ach)}); ME.achats=ach; ME.pieces=pieces;
-  return "ok";
-}
-function coinIcon(z){return '<svg class="coin" viewBox="0 0 24 24" width="'+z+'" height="'+z+'" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f7c600" stroke="#c78a00" stroke-width="1.8"/><circle cx="12" cy="12" r="6.8" fill="none" stroke="#c78a00" stroke-width="1.6"/><path d="M9.2 9.4Q12 6.8 14.8 9.4" fill="none" stroke="#fff6c2" stroke-width="1.6" stroke-linecap="round"/></svg>'}
-var SHOP_CAT=[["tout","Tout"],["tenue","Tenues"],["chap","Chapeaux"],["lun","Visage"],["cou","Cou"],["deco","Marques"],["motif","Fonds"]], SHOP_KEEP=null;
-function shopView(msg,cat){
-  if(!ME)return authView(""); if(isProf())return start();
-  view="shop"; cat=cat||"tout"; msg=typeof msg==="string"?msg:"";
-  var y0=SHOP_KEEP; SHOP_KEEP=null;
-  app.innerHTML='<div class="card">'+tabs("shop")+'<div class="eyebrow">Boutique</div><h1 class="title">La boutique</h1>'+
-   '<div class="wallet static" id="sh-bal"></div><p class="lead">Gagne des pièces en finissant dans les 3 premiers d’une partie : 10 pour le 1er, 5 pour le 2e, 2 pour le 3e.</p>'+
-   '<div class="tabs ptabs" id="sh-cats"></div><div class="note" id="msg"></div><div class="shop" id="sh-grid"></div></div>';
-  bindTabs(); $("msg").textContent=msg;
-  var pcsN=ME.pieces||0, have=(ME.achats||[]).length;
-  $("sh-bal").innerHTML=coinIcon(22)+'<b>'+pcsN+'</b> pièce'+(pcsN>1?"s":"")+' <span class="note" style="margin:0 0 0 6px">· '+have+' / '+SHOP.length+' objets</span>';
-  var cats=$("sh-cats");
-  SHOP_CAT.forEach(function(c){var b=document.createElement("button");b.className="tab"+(cat===c[0]?" on":"");b.textContent=c[1];b.onclick=function(){shopView("",c[0])};cats.appendChild(b)});
-  var cur=actif(), grid=$("sh-grid");
-  SHOP.filter(function(r){return cat==="tout"||r[0]===cat}).slice().sort(function(a,b){return a[3]-b[3]}).forEach(function(r){
-    var slot=r[0], key=r[1], prix=r[3], own=(ME.achats||[]).indexOf(key)>=0, worn=!!(cur&&cur[slot]===key);
-    var base=Object.assign({},cur||DEFAUT); base[slot]=key;
-    var card=el('<div class="sitem'+(own?" own":"")+'"><div class="sav"></div><b class="sn"></b><div class="sp"></div><button class="btn sm"></button></div>');
-    card.querySelector(".sav").innerHTML=avatar(base,96); card.querySelector(".sn").textContent=r[2];
-    card.querySelector(".sp").innerHTML=own?'✅ Possédé':coinIcon(16)+'<span>'+prix+'</span>';
-    var btn=card.querySelector("button");
-    function garder(){SHOP_KEEP=window.pageYOffset||0}
-    if(own){
-      if(worn){btn.textContent="Équipé ✓";btn.disabled=true}
-      else{btn.textContent=cur?"Équiper":"Créer mon personnage";btn.classList.add("ghost");btn.onclick=function(){
-        if(!cur)return persView("Crée d’abord ton personnage pour équiper tes objets.");
-        cur[slot]=key; btn.disabled=true; garder(); savePersos().then(function(){shopView("✅ "+r[2]+" équipé !",cat)},function(e){shopView("Échec : "+errTxt(e),cat)})}}
-    }else if(pcsN>=prix){
-      btn.textContent="Acheter";btn.onclick=async function(){
-        btn.disabled=true; btn.textContent="…"; garder(); var res;
-        try{res=await acheterItem(key)}catch(e){return shopView("Échec de l’achat : "+errTxt(e),cat)}
-        shopView(res==="ok"?"✅ "+r[2]+" acheté ! Tu peux l’équiper.":(res==="deja"?"Tu possèdes déjà cet objet.":"Il te manque des pièces."),cat)}
-    }else{btn.textContent="Il manque "+(prix-pcsN);btn.disabled=true;btn.classList.add("ghost")}
-    grid.appendChild(card);
-  });
-  if(y0!=null)window.scrollTo(0,y0);
-}
+
 /* ---------- Cadeaux en attente (gardés sur l'appareil jusqu'à ce qu'ils soient ouverts) ---------- */
 function cadKey(){return "quiz_cadeaux_"+(ME&&ME.id)}
 function cadLire(){try{var a=JSON.parse(localStorage.getItem(cadKey())||"[]");return Array.isArray(a)?a.filter(function(x){return typeof x==="number"&&REC[x]}):[]}catch(e){return []}}
