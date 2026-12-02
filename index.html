@@ -488,24 +488,136 @@ function ml(x,o){var c=parseInt(x.c,10);if(!o.vf&&!o.t&&c>1&&c<=o.a.length)o.c=c
 function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" src="/_blob/'+d.img+'">';if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="metadata" src="/_blob/'+d.vid+'"></video>';return h}
 var ART=location.origin+location.pathname;
 var QUESTIONS=DEFAULTS.concat(NEWDEF), PARTIES=[], curParty=null, run=[], i=0, score=0, locked=false, isAdmin=false;
-var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftAlea=false, draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
+var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftIa=0, draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
 var app=document.getElementById("app");
 function shuffle(a){a=a.slice();for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=a[k];a[k]=a[j];a[j]=t}return a}
 function el(h){var d=document.createElement("div");d.innerHTML=h;return d.firstChild}
 function $(id){return document.getElementById(id)}
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
-function tabs(on){return '<div class="tabs">'+(on==="home"?'':'<button class="btn sm ghost" id="t-home">← Menu</button>')+'<span class="who">'+esc(ME.prenom+" "+ME.nom)+'</span><button class="btn sm ghost" id="t-inst"'+(STANDALONE?' hidden':'')+'>📲 Installer</button><span style="flex:1"></span>'+(on==="params"?'':'<button class="btn sm ghost" id="t-set">⚙️ Paramètres</button>')+'<button class="btn sm ghost" id="t-out">Déconnexion</button></div>'}
-function bindTabs(){if($("t-home"))$("t-home").onclick=start;if($("t-inst"))$("t-inst").onclick=installApp;if($("t-set"))$("t-set").onclick=paramsView;$("t-out").onclick=logout}
-/* ---------- Installer l’application (tablette) ---------- */
-var STANDALONE=false; try{STANDALONE=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true}catch(e){}
-var deferredInstall=null;
-window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredInstall=e});
-window.addEventListener("appinstalled",function(){deferredInstall=null;var b=$("t-inst");if(b)b.hidden=true;toast("Application installée !")});
-function toast(t){var d=document.createElement("div");d.textContent=t;d.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(92vw,460px);background:#14213d;color:#fff;border:1px solid #f77f00;padding:12px 16px;border-radius:12px;font-size:15px;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.35)";document.body.appendChild(d);setTimeout(function(){d.remove()},7000)}
-function installApp(){
-  if(deferredInstall){var e=deferredInstall;deferredInstall=null;e.prompt();e.userChoice.then(function(c){if(c&&c.outcome!=="accepted")toast("Installation annulée.")}).catch(function(){});return}
-  toast("Pour installer : ouvre le menu du navigateur (⋮ ou Partager) puis choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».")
+function tabs(on){return '<div class="tabs">'+(on==="home"?'':'<button class="btn sm ghost" id="t-home">← Menu</button>')+'<span class="who">'+esc(ME.prenom+" "+ME.nom)+'</span><span style="flex:1"></span>'+(on==="params"?'':'<button class="btn sm ghost" id="t-set">⚙️ Paramètres</button>')+'<button class="btn sm ghost" id="t-out">Déconnexion</button></div>'}
+function bindTabs(){if($("t-home"))$("t-home").onclick=start;if($("t-set"))$("t-set").onclick=paramsView;$("t-out").onclick=logout}
+/* ---------- 🤖 Petite IA : invente des questions de logistique ---------- */
+var IA_TERMES=[
+ ["FIFO","la règle « premier entré, premier sorti »"],
+ ["LIFO","la règle « dernier entré, premier sorti »"],
+ ["FEFO","la règle qui fait sortir d’abord les produits dont la date limite est la plus proche"],
+ ["WMS","le logiciel de gestion d’entrepôt"],
+ ["TMS","le logiciel de gestion des transports"],
+ ["ERP","le progiciel de gestion intégré qui relie tous les services d’une entreprise"],
+ ["EDI","l’échange de données informatisé entre deux partenaires"],
+ ["CMR","la lettre de voiture utilisée pour le transport routier international"],
+ ["EVP","une unité de mesure des conteneurs : un conteneur de vingt pieds"],
+ ["Cross-docking","le transfert des marchandises de la réception à l’expédition sans les stocker"],
+ ["Picking","la préparation de commandes : prélever les produits dans le stock"],
+ ["Kanban","une méthode d’étiquettes ou de cartes qui déclenche le réapprovisionnement"],
+ ["Juste-à-temps","le fait de livrer les produits au moment précis où l’on en a besoin"],
+ ["Stock de sécurité","le stock gardé en réserve pour faire face aux retards et aux pics de demande"],
+ ["Rupture de stock","l’absence d’un produit que le client veut acheter"],
+ ["Délai d’approvisionnement","le temps qui sépare la commande de la réception des produits"],
+ ["Logistique inverse","la gestion des retours de produits"],
+ ["Palette EUR","une palette normalisée de 120 cm sur 80 cm"],
+ ["Connaissement","le document du transport maritime"],
+ ["Incoterm","une règle internationale qui dit qui paie et qui s’occupe de quoi dans une vente internationale"],
+ ["Inventaire tournant","le comptage d’une partie des articles à tour de rôle tout au long de l’année"],
+ ["Gerbage","l’empilement de palettes ou de colis les uns sur les autres"],
+ ["Quai","la zone où les camions sont chargés et déchargés"],
+ ["Chaîne logistique","l’ensemble des étapes qui mènent un produit du fournisseur jusqu’au client"],
+ ["Prestataire logistique","une entreprise extérieure à qui l’on confie tout ou partie de sa logistique"],
+ ["Dernier kilomètre","la livraison finale jusqu’au client"],
+ ["Traçabilité","la capacité de suivre un produit à chaque étape de son parcours"],
+ ["Code-barres","un code que l’on lit avec un scanner pour identifier un article"],
+ ["Chariot élévateur","un engin qui soulève et déplace des palettes"],
+ ["Taux de service","la part des commandes livrées complètes et à l’heure"],
+ ["Stock dormant","des produits qui ne se vendent plus ou presque plus"],
+ ["Transport multimodal","l’utilisation de plusieurs modes de transport (route, rail, mer…) pour un même envoi"]
+];
+var IA_FAITS=[
+ ["Une palette EUR mesure {x}.","120 cm sur 80 cm",["100 cm sur 80 cm","120 cm sur 100 cm","80 cm sur 60 cm"]],
+ ["Un conteneur maritime « vingt pieds » mesure environ {x} de long.","6 mètres",["3 mètres","12 mètres","20 mètres"]],
+ ["Un conteneur maritime « quarante pieds » mesure environ {x} de long.","12 mètres",["6 mètres","4 mètres","40 mètres"]],
+ ["Une tonne correspond à {x}.","1 000 kilogrammes",["100 kilogrammes","10 kilogrammes","10 000 kilogrammes"]],
+ ["Un mètre cube correspond à {x}.","1 000 litres",["100 litres","10 litres","10 000 litres"]],
+ ["Un conteneur de quarante pieds correspond à {x}.","2 EVP",["1 EVP","4 EVP","0,5 EVP"]],
+ ["Un camion semi-remorque standard peut charger environ {x} palettes EUR.","33",["10","60","100"]],
+ ["La règle FIFO fait sortir en premier {x}.","les produits arrivés en premier",["les produits arrivés en dernier","les produits les plus chers","les produits les plus lourds"]],
+ ["La lettre de voiture accompagne une marchandise transportée {x}.","par la route",["par bateau","par avion"]]
+];
+var IA_PHRASES=[
+ "Le cross-docking évite de stocker les marchandises.",
+ "Un chariot élévateur sert à soulever et déplacer des palettes.",
+ "Le stock de sécurité protège l’entreprise contre les retards.",
+ "Le CMR accompagne la marchandise sur route.",
+ "Le préparateur prélève les produits dans l’entrepôt.",
+ "Un inventaire permet de compter les produits en stock.",
+ "La traçabilité permet de suivre un produit à chaque étape.",
+ "Le transporteur livre la marchandise au client."
+];
+function iaR(n){return Math.floor(Math.random()*n)}
+function iaPick(a){return a[iaR(a.length)]}
+function iaCap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function iaFr(n){return (Math.round(n*1e5)/1e5).toLocaleString("fr-FR",{maximumFractionDigits:5})}
+function iaSample(a,k){return shuffle(a).slice(0,k)}
+function iaNum(v,fmt,cands){ /* 4 réponses toutes différentes, la bonne en premier */
+  var out=[fmt(v)], seen={}; seen[out[0]]=1;
+  shuffle(cands).forEach(function(c){if(out.length<4&&c>0&&isFinite(c)){var t=fmt(c);if(!seen[t]){seen[t]=1;out.push(t)}}});
+  for(var k=1;out.length<4&&k<30;k++){var t2=fmt(v+k*Math.max(1,Math.round(v*.1)));if(!seen[t2]){seen[t2]=1;out.push(t2)}}
+  return out;
 }
+var IA_CALC=[
+ function(){var L=iaPick([40,50,60,80,100]),l=iaPick([30,40,50,60]),h=iaPick([20,25,40,50]),v=L*l*h/1e6;
+  return {q:"Un colis mesure "+L+" cm de long, "+l+" cm de large et "+h+" cm de haut. Quel est son volume en m³ ?",a:iaNum(v,function(x){return iaFr(x)+" m³"},[v*10,v/10,v*100,v/100,v*2])}},
+ function(){var N=3+iaR(6),M=4+iaR(9),v=N*M;
+  return {q:"Une palette est composée de "+N+" couches de "+M+" cartons. Combien de cartons porte-t-elle ?",a:iaNum(v,iaFr,[N+M,v+M,v-M,v+N,v-N,v*2])}},
+ function(){var D=iaPick([120,150,200,250,300,400,450,500]),T=iaPick([1.2,1.5,1.8,2,2.5]),v=D*T;
+  return {q:"Un camion parcourt "+D+" km. Le transporteur facture "+iaFr(T)+" € par kilomètre. Quel est le prix du trajet ?",a:iaNum(v,function(x){return iaFr(x)+" €"},[v*10,v/10,v+D,v-D,v*1.5,v/2])}},
+ function(){var V=iaPick([50,60,80,90]),k=2+iaR(5),D=V*k;
+  return {q:"Un camion roule en moyenne à "+V+" km/h. Combien de temps lui faut-il pour parcourir "+D+" km ?",a:iaNum(k,function(x){return iaFr(x)+" h"},[k+1,k-1,k+2,k*2,k/2])}},
+ function(){var S=iaPick([100,200,250,400,500]),r=2+iaR(11),V=S*r;
+  return {q:"Une entreprise vend "+iaFr(V)+" articles par an. Son stock moyen est de "+iaFr(S)+" articles. Quel est le taux de rotation de son stock (nombre de fois où il est renouvelé en un an) ?",a:iaNum(r,function(x){return iaFr(x)+" fois par an"},[r+1,r-1,r*2,r+2,r-2,r/2])}},
+ function(){var C=iaPick([10,20,25,40,50]),J=2+iaR(7),SS=iaPick([20,50,100]),v=C*J+SS;
+  return {q:"Une entreprise consomme "+C+" unités par jour. Le délai de réapprovisionnement est de "+J+" jours et son stock de sécurité est de "+SS+" unités. À partir de quel niveau de stock faut-il passer commande (point de commande) ?",a:iaNum(v,function(x){return iaFr(x)+" unités"},[C*J,C*J+2*SS,C+J+SS,v+C,v-C])}},
+ function(){var N,p,M,g=0;do{N=iaPick([20,40,50,100,200]);p=iaPick([60,70,75,80,85,90,95]);M=N*p/100;g++}while(M!==Math.floor(M)&&g<60);
+  if(M!==Math.floor(M))return null;
+  return {q:"Sur "+N+" commandes reçues, "+M+" ont été livrées complètes et à l’heure. Quel est le taux de service ?",a:iaNum(p,function(x){return iaFr(x)+" %"},[p-5,p+5,p-10,p+10,100-p].filter(function(c){return c<=100}))}},
+ function(){var P=iaPick([20,26,33]),N=P+5+iaR(P*3),k=Math.ceil(N/P);
+  return {q:"Un camion peut transporter "+P+" palettes. Il faut livrer "+N+" palettes. Combien de camions faut-il au minimum ?",a:iaNum(k,function(x){return iaFr(x)+(x>1?" camions":" camion")},[k+1,k-1,Math.floor(N/P),k+2,N-P])}},
+ function(){var q1=iaPick([50,100,200]),q2=iaPick([50,100,200]),a=3+iaR(4),b=a+1+iaR(3),ex=iaPick([10,20,25,30,40].filter(function(e){return e<q2})),s=q1+ex,
+   fifo=q1*a+ex*b, lifo=(s<=q2)?s*b:q2*b+(s-q2)*a;
+  if(fifo===lifo)return null;
+  return {q:"Un entrepôt a reçu d’abord "+q1+" unités à "+a+" € l’unité, puis "+q2+" unités à "+b+" € l’unité. Il sort "+s+" unités. Avec la règle FIFO (premier entré, premier sorti), quelle est la valeur des unités sorties ?",a:iaNum(fifo,function(x){return iaFr(x)+" €"},[lifo,s*(a+b)/2,s*a,s*b])}},
+ function(){var W=iaPick([2,5,10,12,20,25]),K=iaPick([40,80,100,120,200,400]),v=W*K/1000;
+  return {q:"Un camion transporte "+K+" colis qui pèsent chacun "+W+" kg. Quel est le poids total de la cargaison en tonnes ?",a:iaNum(v,function(x){return iaFr(x)+" t"},[v*10,v/10,v*100,v/100,v*2])}}
+];
+function iaDef(){
+  var t=iaPick(IA_TERMES), autres=IA_TERMES.filter(function(x){return x!==t});
+  if(Math.random()<.5)return {q:"À quoi correspond « "+t[0]+" » en logistique ?",a:[iaCap(t[1])].concat(iaSample(autres,3).map(function(x){return iaCap(x[1])}))};
+  return {q:"Quel terme de logistique correspond à cette définition : « "+iaCap(t[1])+" » ?",a:[t[0]].concat(iaSample(autres,3).map(function(x){return x[0]}))};
+}
+function iaVF(){
+  var vrai,x;
+  if(Math.random()<.4){var f=iaPick(IA_FAITS);vrai=Math.random()<.5;x={q:f[0].replace("{x}",vrai?f[1]:iaPick(f[2]))}}
+  else{var t=iaPick(IA_TERMES),d=t[1];vrai=Math.random()<.5;if(!vrai)d=iaPick(IA_TERMES.filter(function(y){return y!==t}))[1];x={q:"« "+t[0]+" » désigne "+d+"."}}
+  x.vf=true;x.a=vrai?["Vrai","Faux"]:["Faux","Vrai"];return x;
+}
+function iaTexte(){var t=iaPick(IA_TERMES.slice(0,9));return {q:"Quel sigle correspond à "+t[1]+" ?",t:"texte",a:[t[0]]}}
+function iaOrdre(){return {q:"Remets les mots dans l’ordre pour former la phrase.",t:"ordre",a:iaPick(IA_PHRASES).split(" ")}}
+/* n questions inventées ; tm = temps par question imposé (sinon un temps adapté au type) */
+function genIA(n,tm){
+  n=Math.max(0,Math.min(30,parseInt(n,10)||0)); var T=parseInt(tm,10); T=(T>=5&&T<=300)?T:0;
+  var out=[], vus={}, essais=0, kinds=["calc","calc","calc","def","def","def","vf","vf","texte","ordre"];
+  while(out.length<n&&essais++<n*40){
+    var k=iaPick(kinds), x=null;
+    try{x=k==="calc"?iaPick(IA_CALC)():k==="def"?iaDef():k==="vf"?iaVF():k==="texte"?iaTexte():iaOrdre()}catch(e){x=null}
+    if(!x||vus[x.q])continue;
+    if(!x.vf&&!x.t&&(x.a.length<4||new Set(x.a).size<4))continue;
+    vus[x.q]=1; x.lb="🤖 IA";
+    var tt=T?(k==="ordre"?Math.max(T,45):T):(k==="calc"?45:k==="ordre"?60:0);
+    if(tt&&tt!==30)x.tm=tt;
+    out.push(x);
+  }
+  return out;
+}
+
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 /* ---------- Paramètres : résolution du site ---------- */
 var ZOOM=100;
@@ -517,7 +629,7 @@ function appliquerTheme(t){
   var ok=true; try{if(t==="dark"||t==="light")localStorage.setItem("quiz_theme",t);else localStorage.removeItem("quiz_theme")}catch(e){ok=false}
   return ok;
 }
-function soloAlea(){try{return localStorage.getItem("quiz_alea")==="1"}catch(e){return false}}
+function soloIa(){try{var n=parseInt(localStorage.getItem("quiz_ia"),10);return n>0?Math.min(30,n):0}catch(e){return 0}}
 function paramsView(){
   if(!ME)return authView(""); var back=view; view="params"; var cur=ZOOM;
   var pre=[["Petite",85],["Normale",100],["Grande",115],["Très grande",130]];
@@ -525,7 +637,7 @@ function paramsView(){
    '<h3 class="sect" style="margin-top:6px">Apparence</h3><p class="lead" style="margin-bottom:10px">Choisis l’affichage du site : blanc, noir, ou celui de ton appareil. Le choix s’applique partout et il est gardé sur cet appareil.</p>'+
    '<div class="chips" id="th">'+[["light","☀️ Blanc"],["dark","🌙 Noir"],["auto","🖥️ Système"]].map(function(x){return '<button type="button" class="chip" data-t="'+x[0]+'">'+x[1]+'</button>'}).join("")+'</div><div class="note" id="thm"></div>'+
    '<h3 class="sect">Quiz principal</h3>'+
-   '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:6px"><input type="checkbox" id="pal" style="width:auto"> Questions dans un ordre aléatoire</label><div class="note" id="palm" style="margin-top:4px">Quand c’est coché, les questions du quiz principal (jeu seul) sont mélangées à chaque partie. Pour les parties entre joueurs, la case est à cocher à la création de la partie.</div>'+
+   '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="pia" min="0" max="30" value="0" style="max-width:140px"><div class="note" id="palm" style="margin-top:4px">Quand tu joues seul, la petite IA ajoute ce nombre de nouvelles questions de logistique, différentes à chaque partie. Pour les parties entre joueurs, le nombre se règle à la création de la partie.</div>'+
    '<h3 class="sect">Résolution du site</h3>'+
    '<p class="lead">Agrandis ou réduis l’affichage pour qu’il s’adapte à ton écran. Le réglage est gardé sur cet appareil.</p>'+
    '<label>Taille d’affichage : <b id="zv"></b></label><input type="range" id="zr" min="60" max="160" step="5" style="width:100%">'+
@@ -535,8 +647,8 @@ function paramsView(){
   function majTh(){var t=themeLu();Array.prototype.forEach.call(app.querySelectorAll("#th .chip"),function(b){b.classList.toggle("on",b.dataset.t===t)})}
   Array.prototype.forEach.call(app.querySelectorAll("#th .chip"),function(b){b.onclick=function(){var ok=appliquerTheme(b.dataset.t);majTh();$("thm").textContent=ok?"Apparence enregistrée.":"Apparence appliquée, mais impossible de l’enregistrer sur cet appareil."}});
   majTh();
-  $("pal").checked=soloAlea();
-  $("pal").onchange=function(){var ok=true;try{localStorage.setItem("quiz_alea",this.checked?"1":"0")}catch(e){ok=false}$("palm").textContent=ok?(this.checked?"Questions aléatoires activées.":"Questions dans l’ordre normal."):"Impossible d’enregistrer ce réglage sur cet appareil."};
+  $("pia").value=soloIa();
+  $("pia").onchange=function(){var n=Math.max(0,Math.min(30,parseInt(this.value,10)||0));this.value=n;var ok=true;try{localStorage.setItem("quiz_ia",String(n))}catch(e){ok=false}$("palm").textContent=ok?(n?n+" question"+(n>1?"s":"")+" de l’IA seront ajoutées à chaque partie.":"Aucune question de l’IA."):"Impossible d’enregistrer ce réglage sur cet appareil."};
   function set(z){applyZoom(z);$("zr").value=z;$("zv").textContent=z+" %";Array.prototype.forEach.call(app.querySelectorAll("#zc .chip"),function(b){b.classList.toggle("on",+b.dataset.z===z)})}
   set(cur);
   $("zr").oninput=function(){set(parseInt(this.value,10))};
@@ -559,7 +671,7 @@ function pl(n){return n+" point"+(n>1?"s":"")}
 function mine(p){return isAdmin||!!(p&&ME&&p.chef===ME.id)}
 function lire(v){if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){return null}}return Array.isArray(v)?v:null}
 function errTxt(e){return (e&&(e.message||e.code))||"erreur inconnue"}
-function saveParty(p){if(!dbRoot)return Promise.reject({message:"base indisponible"});return dbRoot.doc("parties/"+p.id).set({name:p.name,max:p.max||0,etat:p.etat||"lancee",chef:p.chef||"",items:JSON.stringify(p.items),alea:p.alea?1:0,t:p.t||Date.now()})}
+function saveParty(p){if(!dbRoot)return Promise.reject({message:"base indisponible"});return dbRoot.doc("parties/"+p.id).set({name:p.name,max:p.max||0,etat:p.etat||"lancee",chef:p.chef||"",items:JSON.stringify(p.items),ia:p.ia>0?Math.min(30,p.ia|0):0,iatm:p.iatm>0?p.iatm|0:0,t:p.t||Date.now()})}
 
 
 
@@ -1001,7 +1113,7 @@ function creerView(msg){
    '<p class="lead">Donne un nom à ton quiz et choisis le nombre de joueurs. Tu ajouteras les questions à l’étape suivante.</p>'+
    '<label>Nom du quiz</label><div class="row" style="margin:0"><input type="text" id="cn" style="flex:1;min-width:180px"><button class="btn ghost" id="cdos" type="button">📁 Dossier des quiz</button></div><label>Nombre de joueurs</label><input type="number" id="cm" min="1" max="500" value="10"><label>Temps par question (secondes)</label><input type="number" id="ct" min="5" max="300" value="30">'+
    '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:14px"><input type="checkbox" id="cc" style="width:auto"> Reprendre les questions du quiz principal</label>'+
-   '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:10px"><input type="checkbox" id="ca" style="width:auto"> Questions dans un ordre aléatoire <span style="color:var(--muted)">(mélangées à chaque lancement)</span></label>'+
+   '<label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="ci" min="0" max="30" value="0"><div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente de nouvelles questions de logistique (calculs, définitions, vrai ou faux…) en plus des tiennes.</div>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="cok">Créer et ajouter les questions</button><button class="btn ghost" id="clat">Enregistrer pour plus tard</button><button class="btn ghost" id="csv">Enregistrer les paramètres</button></div></div>';
   bindTabs(); $("msg").textContent=msg;
   $("cdos").onclick=function(){dossierView("")};
@@ -1012,8 +1124,8 @@ function creerView(msg){
     var d=newDos(n,its); $("clat").disabled=true; $("msg").textContent="Enregistrement…";
     saveDossier(d).then(function(){DOSS.push(d);openEditor({kind:"dossier",id:d.id})},function(e){creerView("Échec de l’enregistrement : "+errTxt(e))});
   };
-  function lireP(){var mx=parseInt($("cm").value,10),tm=parseInt($("ct").value,10);if(!(mx>=1&&mx<=500)){$("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";return null}if(!(tm>=5&&tm<=300)){$("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";return null}return {max:mx,tm:tm,rep:$("cc").checked?1:0,alea:$("ca").checked?1:0}}
-  function appliqueP(r){if(!r)return;if(r.max>=1&&r.max<=500)$("cm").value=r.max;if(r.tm>=5&&r.tm<=300)$("ct").value=r.tm;$("cc").checked=!!r.rep;$("ca").checked=!!r.alea}
+  function lireP(){var mx=parseInt($("cm").value,10),tm=parseInt($("ct").value,10);if(!(mx>=1&&mx<=500)){$("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";return null}if(!(tm>=5&&tm<=300)){$("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";return null}return {max:mx,tm:tm,rep:$("cc").checked?1:0,ia:Math.max(0,Math.min(30,parseInt($("ci").value,10)||0))}}
+  function appliqueP(r){if(!r)return;if(r.max>=1&&r.max<=500)$("cm").value=r.max;if(r.tm>=5&&r.tm<=300)$("ct").value=r.tm;$("cc").checked=!!r.rep;$("ci").value=r.ia>0?Math.min(30,r.ia|0):0}
   chargerReglages().then(function(r){if(view==="creer"&&$("cn")&&!$("cn").value)appliqueP(r)});
   $("csv").onclick=function(){var r=lireP();if(!r)return;$("csv").disabled=true;$("msg").textContent="Enregistrement…";
     sauverReglages(r).then(function(){$("msg").textContent="Paramètres enregistrés : ils seront proposés à chaque nouveau quiz.";$("csv").disabled=false},function(e){$("msg").textContent="Échec de l’enregistrement : "+errTxt(e);$("csv").disabled=false})};
@@ -1022,7 +1134,7 @@ function creerView(msg){
     var mx=parseInt($("cm").value,10); if(!(mx>=1&&mx<=500))return $("msg").textContent="Entre un nombre de joueurs entre 1 et 500.";
     var tm=parseInt($("ct").value,10); if(!(tm>=5&&tm<=300))return $("msg").textContent="Entre un temps par question entre 5 et 300 secondes.";
     var its=$("cc").checked?QUESTIONS.map(cp):[]; if(tm!==30)its.forEach(function(x){x.tm=tm});
-    var p={id:"p-"+Math.random().toString(36).slice(2,7),name:n,max:mx,etat:"attente",chef:ME.id,alea:$("ca").checked?1:0,t:Date.now(),items:its};
+    var p={id:"p-"+Math.random().toString(36).slice(2,7),name:n,max:mx,etat:"attente",chef:ME.id,ia:Math.max(0,Math.min(30,parseInt($("ci").value,10)||0)),iatm:tm,t:Date.now(),items:its};
     $("cok").disabled=true; $("msg").textContent="Création en cours…";
     saveParty(p).then(function(){if(!PARTIES.some(function(x){return x.id===p.id}))PARTIES.push(p);openEditor({kind:"party",id:p.id})},function(e){creerView("Échec de la création : "+errTxt(e))});
   };
@@ -1055,7 +1167,7 @@ function partiesView(msg){
   PARTIES.forEach(function(p){
     var r=el('<div class="prow"><div><b></b><small></small></div><div class="acts"></div></div>');
     r.querySelector("b").textContent=p.name;
-    r.querySelector("small").innerHTML=p.items.length+" questions · code : "+esc(p.id)+" · joueurs : <span data-p=\""+esc(p.id)+"\">…</span>"+(p.max?" / "+p.max:"")+" · "+(p.etat==="attente"?"en attente":"lancée")+(p.alea?" · ordre aléatoire":"");
+    r.querySelector("small").innerHTML=p.items.length+" questions · code : "+esc(p.id)+" · joueurs : <span data-p=\""+esc(p.id)+"\">…</span>"+(p.max?" / "+p.max:"")+" · "+(p.etat==="attente"?"en attente":"lancée")+(p.ia?" · "+p.ia+" question"+(p.ia>1?"s":"")+" IA":"");
     var acts=r.querySelector(".acts");
     function add(label,cls,fn){var b=document.createElement("button");b.className="btn sm "+cls;b.textContent=label;b.onclick=fn;acts.appendChild(b)}
     add(isProf()?(p.etat==="attente"?"Ouvrir la salle":"Suivre la partie"):(p.etat==="attente"?"Rejoindre la salle":"Jouer"),"",function(){play(p)});
@@ -1100,7 +1212,7 @@ async function nouvelleManche(p){
 async function play(p){
   if(isProf()&&!(p&&p.id))return partiesView("Les professeurs ne peuvent pas jouer au quiz.");
   curParty=p||null; i=0; score=0; ANS=[]; BON=0;
-  if(!curParty){run=QUESTIONS.slice();if(soloAlea())run=shuffle(run);if(run.length)show();return}
+  if(!curParty){run=QUESTIONS.slice();if(soloIa())run=run.concat(genIA(soloIa()));if(run.length)show();return}
   var pp=PARTIES.filter(function(x){return x.id===curParty.id})[0]||curParty; curParty=pp;
   if(isHostOf(pp)){ if(pp.etat==="attente")return salle(pp); return hostScreen(pp) }
   if(dbRoot){
@@ -1135,8 +1247,8 @@ async function salle(p){
   $("qt").onclick=quitterSalle;
   if($("go"))$("go").onclick=function(){
     if(!salleJ.length){$("msg").textContent="Attends qu’au moins un joueur rejoigne la salle avant de lancer.";return}
-    var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; $("go").disabled=true; pt.etat="lancee"; if(pt.alea)pt.items=shuffle(pt.items);
-    saveParty(pt).catch(function(e){pt.etat="attente";$("go").disabled=false;$("msg").textContent="Échec du lancement : "+errTxt(e)});
+    var pt=PARTIES.filter(function(x){return x.id===p.id})[0]||p; $("go").disabled=true; var avant=pt.items; pt.etat="lancee"; if(pt.ia>0)pt.items=avant.concat(genIA(pt.ia,pt.iatm));
+    saveParty(pt).catch(function(e){pt.etat="attente";pt.items=avant;$("go").disabled=false;$("msg").textContent="Échec du lancement : "+errTxt(e)});
   };
   majSalle();
   unsubSalle=dbRoot.collection("scores").where("partie","==",p.id).onSnapshot(function(snap){salleJ=snap.docs.map(function(d){return d.data()});if(view==="salle")majSalle()});
@@ -1267,7 +1379,7 @@ async function lancerDepuisDossier(d,btn){
   if(btn)btn.disabled=true;
   var r=await chargerReglages(), mx=(r&&r.max>=1&&r.max<=500)?r.max:10, tm=(r&&r.tm>=5&&r.tm<=300)?r.tm:0;
   var its=d.items.map(cp); if(tm&&tm!==30)its.forEach(function(x){if(!x.tm)x.tm=tm});
-  var p={id:"p-"+Math.random().toString(36).slice(2,7),name:d.name,max:mx,etat:"attente",chef:ME.id,alea:(r&&r.alea)?1:0,t:Date.now(),items:its};
+  var p={id:"p-"+Math.random().toString(36).slice(2,7),name:d.name,max:mx,etat:"attente",chef:ME.id,ia:(r&&r.ia>0)?Math.min(30,r.ia|0):0,iatm:tm||0,t:Date.now(),items:its};
   saveParty(p).then(function(){if(!PARTIES.some(function(x){return x.id===p.id}))PARTIES.push(p);play(p)},function(e){dossierView("Échec du lancement : "+errTxt(e))});
 }
 async function dossierView(msg){
@@ -1478,14 +1590,17 @@ async function saveScore(){
     if(!old||old.fini===false||score>old.points)await ref.set({partie:pid(),uid:ME.id,prenom:ME.prenom,nom:ME.nom,points:score,total:totalPts(run),fini:true,rep:JSON.stringify(ANS),m:(old&&old.m)||Date.now(),t:Date.now()});
   }catch(e){}
 }
+var BTOK=0, boardUnsub=null;
+function stopBoard(){BTOK++;if(boardUnsub){try{boardUnsub()}catch(e){}boardUnsub=null}}
 async function loadBoard(){
-  var box=$("board"); if(!box)return;
-  try{
-    var q=await dbRoot.collection("scores").where("partie","==",pid()).get();
-    var rows=q.docs.map(function(d){return d.data()}).filter(function(r){return r.fini!==false}).sort(function(a,b){return b.points-a.points||a.t-b.t});
-    var pq=await dbRoot.collection("personnages").get(), AV={};
-    pq.docs.forEach(function(d){var x=d.data(),l=lire(x.liste)||[];AV[d.id]=l.filter(function(c){return c.id===x.actif})[0]||l[0]||null});
-    if(!$("board"))return;
+  var box0=$("board"); if(!box0)return;
+  stopBoard(); var tok=BTOK, AV={}, sig="", first=true, party=!!(curParty&&curParty.id);
+  try{var pq=await dbRoot.collection("personnages").get();pq.docs.forEach(function(d){var x=d.data(),l=lire(x.liste)||[];AV[d.id]=l.filter(function(c){return c.id===x.actif})[0]||l[0]||null})}catch(e){}
+  if(tok!==BTOK||!$("board"))return;
+  function draw(all){
+    var box=$("board"); if(!box)return;
+    var rows=all.filter(function(r){return r.fini!==false}).sort(function(a,b){return b.points-a.points||a.t-b.t}), enCours=all.filter(function(r){return r.fini===false});
+    var s=JSON.stringify([rows.map(function(r){return [r.uid,r.points,r.total]}),enCours.map(function(r){return r.uid})]); if(s===sig)return; sig=s;
     if(!rows.length){box.textContent="Aucun résultat pour le moment.";return}
     var av=function(r,w){return avatar(r.uid?AV[r.uid]:null,w)}, nm=function(r){return esc(r.prenom+" "+r.nom)};
     var moi=function(r){return r.uid?r.uid===ME.id:(r.prenom===ME.prenom&&r.nom===ME.nom)};
@@ -1500,8 +1615,14 @@ async function loadBoard(){
       rows.slice(3).forEach(function(r,n){h+='<tr'+(moi(r)?' class="me"':'')+'><td><span class="rb">'+(n+4)+'</span></td><td><span class="mini">'+av(r,36)+'</span>'+nm(r)+'</td><td>'+r.points+' / '+r.total+'</td></tr>'});
       h+='</table>';
     }
-    var pos=rows.findIndex(moi); setTimeout(function(){if($("re")){canons();confettis(40)}},1900); box.className=""; box.innerHTML=(pos>=0?'<p style="text-align:center;margin:0"><span class="place">Ta place <b>'+(pos+1)+'</b> sur '+rows.length+'</span></p>':"")+h;
-  }catch(e){if($("board"))$("board").textContent="Classement indisponible."}
+    var pos=rows.findIndex(moi); if(first){first=false;setTimeout(function(){if($("re")){canons();confettis(40)}},1900)}
+    var att=(party&&enCours.length)?'<p class="note" style="text-align:center">⏳ '+rows.length+' / '+all.length+' joueur'+(all.length>1?'s ont':' a')+' terminé. Le classement se met à jour tout seul'+(enCours.length<=5?' (encore en jeu : '+enCours.map(nm).join(", ")+')':'')+'.</p>':"";
+    box.className=""; box.innerHTML=(pos>=0?'<p style="text-align:center;margin:0"><span class="place">Ta place <b>'+(pos+1)+'</b> sur '+rows.length+(enCours.length?' (provisoire)':'')+'</span></p>':"")+att+h;
+  }
+  boardUnsub=dbRoot.collection("scores").where("partie","==",pid()).onSnapshot(function(snap){
+    if(tok!==BTOK)return; if(!$("board")){stopBoard();return}
+    try{draw(snap.docs.map(function(d){return d.data()}))}catch(e){if($("board"))$("board").textContent="Classement indisponible."}
+  },function(){if(tok===BTOK&&$("board")&&!sig)$("board").textContent="Classement indisponible."});
 }
 function fxLayer(){var h=app.querySelector(".card");if(!h)return null;var f=h.querySelector(".fx");if(!f){f=document.createElement("div");f.className="fx";h.appendChild(f)}return f}
 var CCOL=["#f77f00","#1f9d63","#4361ee","#f7c948","#d64545","#c3a4f2","#7cc4f5","#ff8fab","#ffffff"];
@@ -1724,18 +1845,18 @@ function ouvrirCadeau(k){
 /* ---------- Éditeur (admin) ---------- */
 function openEditor(t){
   edSaved=false; view="editor"; target=t; var src=t.kind==="main"?QUESTIONS:t.kind==="dossier"?DOSS.filter(function(p){return p.id===t.id})[0].items:PARTIES.filter(function(p){return p.id===t.id})[0].items;
-  draft=src.map(cp); draftMax=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].max||""):""; draftAlea=t.kind==="party"?!!(PARTIES.filter(function(p){return p.id===t.id})[0].alea):false; renderEditor("");
+  draft=src.map(cp); draftMax=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].max||""):""; draftIa=t.kind==="party"?(PARTIES.filter(function(p){return p.id===t.id})[0].ia||0):0; renderEditor("");
 }
 function renderEditor(msg){
   if(!/^Enregistré/.test(msg||""))edSaved=false;
   var name=target.kind==="main"?"Questions du quiz principal":target.kind==="dossier"?"Dossier : "+DOSS.filter(function(p){return p.id===target.id})[0].name:"Partie : "+PARTIES.filter(function(p){return p.id===target.id})[0].name;
   app.innerHTML='<div class="card"><div class="eyebrow">Espace administrateur</div><h1 class="title"></h1>'+
-   '<p class="lead">Pour chaque question, cochez la ou les bonnes réponses (bordure verte). Les réponses sont mélangées pour les joueurs. Tu peux aussi créer des questions où le joueur remet des mots dans l’ordre, ou écrit lui-même la réponse.</p>'+(target.kind==="party"?'<label>Nombre de joueurs</label><input type="number" id="pmx" min="1" max="500"><label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:12px"><input type="checkbox" id="pal2" style="width:auto"> Questions dans un ordre aléatoire <span style="color:var(--muted)">(mélangées à chaque lancement)</span></label>':'')+
+   '<p class="lead">Pour chaque question, cochez la ou les bonnes réponses (bordure verte). Les réponses sont mélangées pour les joueurs. Tu peux aussi créer des questions où le joueur remet des mots dans l’ordre, ou écrit lui-même la réponse.</p>'+(target.kind==="party"?'<label>Nombre de joueurs</label><input type="number" id="pmx" min="1" max="500"><label>🤖 Questions inventées par l’IA <span style="color:var(--muted)">(0 = aucune)</span></label><input type="number" id="pia2" min="0" max="30"><div class="note" style="margin-top:4px">À chaque lancement, la petite IA invente ce nombre de nouvelles questions de logistique, en plus de celles ci-dessous.</div>':'')+
    '<div id="list"></div><div class="row"><button class="btn ghost sm" id="add">+ Ajouter une question</button><button class="btn ghost sm" id="addvf">+ Ajouter un vrai ou faux</button><button class="btn ghost sm" id="addord">+ Ajouter une question à remettre dans l’ordre</button><button class="btn ghost sm" id="addtxt">+ Ajouter une question à réponse écrite</button></div>'+
    '<div class="note" id="msg"></div><div class="row"><button class="btn" id="save">Enregistrer</button>'+(edSaved&&(target.kind==="party"||target.kind==="dossier")?'<button class="btn" id="goroom"></button>':'')+(target.kind==="party"?'<button class="btn ghost" id="todos">Enregistrer dans le dossier</button>':'')+'<button class="btn ghost" id="back">Retour</button></div></div>';
   app.querySelector(".title").textContent=name; $("msg").textContent=msg;
   if($("pmx")){$("pmx").value=draftMax;$("pmx").oninput=function(e){draftMax=e.target.value}}
-  if($("pal2")){$("pal2").checked=draftAlea;$("pal2").onchange=function(){draftAlea=this.checked}}
+  if($("pia2")){$("pia2").value=draftIa;$("pia2").oninput=function(){draftIa=Math.max(0,Math.min(30,parseInt(this.value,10)||0))}}
   draft.forEach(function(it,n){
     var box=el('<div class="item"><strong>Question '+(n+1)+'</strong><label>Question</label><input type="text"></div>');
     var qi=box.querySelector("input"); qi.value=it.q; qi.oninput=function(e){it.q=e.target.value};
@@ -1827,7 +1948,7 @@ function saveEditor(){
     if(c2.t==="ordre"&&(c2.a.length<3||c2.a.length>30)){draft=clean;return renderEditor("Question "+(n2+1)+" : écris une phrase d’au moins 3 mots (30 au maximum).")}
     if(c2.t==="texte"&&!c2.a.length){draft=clean;return renderEditor("Question "+(n2+1)+" : écris la bonne réponse.")}}
   for(var n=0;n<clean.length;n++){if(clean[n].a.some(function(s){return !s})){draft=clean;return renderEditor("Question "+(n+1)+" : remplis toutes les réponses.")}}
-  if(!clean.length)return renderEditor("Ajoute au moins une question.");
+  if(!clean.length&&!(target.kind==="party"&&draftIa>0))return renderEditor("Ajoute au moins une question (ou demande des questions à l’IA).");
   if($("save")){$("save").disabled=true;$("msg").textContent="Enregistrement en cours…"}
   var ok=function(){draft=clean;edSaved=true;renderEditor(target.kind==="dossier"?"Enregistré dans le dossier des quiz.":"Enregistré. Les joueurs verront les nouvelles questions.")}, ko=function(e){draft=clean;edSaved=false;renderEditor("Échec de l’enregistrement : "+errTxt(e))};
   if(target.kind==="main"){
@@ -1837,7 +1958,7 @@ function saveEditor(){
     var dd=DOSS.filter(function(p){return p.id===target.id})[0]; dd.items=clean; saveDossier(dd).then(ok,ko);
   }else{
     var mx=parseInt(draftMax,10); if(!(mx>=1&&mx<=500)){draft=clean;return renderEditor("Entre un nombre de joueurs entre 1 et 500.")}
-    var pt=PARTIES.filter(function(p){return p.id===target.id})[0]; pt.items=clean; pt.max=mx; pt.alea=draftAlea?1:0;
+    var pt=PARTIES.filter(function(p){return p.id===target.id})[0]; pt.items=clean; pt.max=mx; pt.ia=draftIa>0?draftIa:0;
     saveParty(pt).then(ok,ko);
   }
 }
@@ -1935,7 +2056,7 @@ function makeDb(){
     dbMain=db.doc("quiz/main");
     dbMain.onSnapshot(function(s){var d=s.exists&&s.data(),it=d&&lire(d.items);if(it&&it.length)QUESTIONS=(d.vf?it:it.concat(VFDEF.map(cp))).concat(d.nt?[]:NEWDEF.map(cp));refresh()});
     db.collection("parties").onSnapshot(function(snap){
-      PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",alea:x.alea?1:0,t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
+      PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",ia:parseInt(x.ia,10)>0?Math.min(30,parseInt(x.ia,10)):0,iatm:parseInt(x.iatm,10)>0?parseInt(x.iatm,10):0,t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
       if(ME&&curParty&&curParty.id&&!PARTIES.some(function(x){return x.id===curParty.id})){kickParty();return}
       if(ME&&view==="editor"&&target&&target.kind==="party"&&!PARTIES.some(function(x){return x.id===target.id})){partiesView("La partie a été supprimée.");return}
       if(pendingHash&&ME){pendingHash=false;fromHash()}else refresh();
