@@ -1928,6 +1928,22 @@ function renderEditor(msg){
       else{delete it.vf;delete it.t;it.a=["","","",""];it.c=1}
       renderEditor("")};
     box.appendChild(tr);
+    var ib=el('<div><div class="row" style="margin:8px 0 0"><button class="btn ghost sm" type="button">🤖 Remplir la réponse avec l’IA</button></div><div class="note ian"></div></div>');
+    var ibtn=ib.querySelector("button"), inote=ib.querySelector(".ian");
+    if(EDNOTE&&EDNOTE.it===it)inote.textContent=EDNOTE.t;
+    ibtn.onclick=function(){
+      var ty=it.vf?"vf":(it.t||"qcm"), r=iaRepondre(it.q,ty);
+      if(r.err){inote.textContent=r.err;return}
+      var has=ty==="qcm"?it.a.some(function(x){return (x||"").trim()}):ty==="texte"?!!(it.raw!==undefined?it.raw:it.a.join("")).trim():false;
+      if(has&&ibtn.dataset.ok!=="1"){ibtn.dataset.ok="1";ibtn.textContent="Remplacer les réponses ?";setTimeout(function(){ibtn.dataset.ok="";ibtn.textContent="🤖 Remplir la réponse avec l’IA"},3500);return}
+      delete it.raw;
+      if(r.type==="qcm"){it.a=r.a.slice();it.c=r.c>1?r.c:1;delete it.vf;delete it.t}
+      else if(r.type==="vf")it.a=r.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"];
+      else it.a=r.a.slice();
+      EDNOTE={it:it,t:"🤖 "+r.note};
+      renderEditor("");
+    };
+    box.appendChild(ib);
     var tw=el('<div><label>Temps pour répondre (secondes, entre 5 et 300)</label><input type="number" min="5" max="300"></div>'), ti=tw.querySelector("input"); ti.value=it.tm||30; ti.oninput=function(e){it.tm=e.target.value}; box.appendChild(tw);
     var lw=el('<div><label>Étiquette (facultatif, ex. « Des fois »)</label><input type="text" maxlength="30"><div class="chips" style="margin-top:6px"></div></div>'), li=lw.querySelector("input"); li.value=it.lb||""; li.oninput=function(e){it.lb=e.target.value};
     ["Des fois","Facile","Difficile"].forEach(function(t){var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=t;c.onclick=function(){it.lb=t;li.value=t};lw.querySelector(".chips").appendChild(c)});
@@ -2023,6 +2039,110 @@ function saveEditor(){
   }
 }
 
+/* ---------- 🤖 L’IA répond à la question (sans internet : avec ce que l’appli connaît) ---------- */
+var EDNOTE=null;
+function iaNz(s){return String(s==null?"":s).toLowerCase().replace(/[’‘]/g,"'").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim()}
+var IA_STOP="le la les un une des du de et ou qui que quoi est sont en au aux ce cet cette ces son sa ses pour par sur dans avec sans plus pas quel quelle quels quelles terme correspond definition logistique designe".split(" ");
+function iaToks(s){return iaNz(s).split(/[^a-z0-9]+/).filter(function(w){return w.length>=3&&IA_STOP.indexOf(w)<0})}
+function iaCover(def,q){var d=iaToks(def); if(!d.length)return 0; var qs=iaToks(q),n=0; d.forEach(function(w){if(qs.indexOf(w)>=0)n++}); return n/d.length}
+function iaJac(a,b){var A=iaToks(a),B=iaToks(b); if(!A.length||!B.length)return 0; var i=0; A.forEach(function(w){if(B.indexOf(w)>=0)i++}); return i/(A.length+B.length-i)}
+function iaEsc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}
+var IA_NUM="(\\d+(?:\\s\\d{3})*(?:[.,]\\d+)?)";
+function iaR2(s){return new RegExp(s.replace(/#/g,IA_NUM))}
+function iaPn(s){return parseFloat(String(s).replace(/\s/g,"").replace(",","."))}
+function iaMoney(x){return iaFr(x)+" €"}
+var IA_SOLV=[
+ [iaR2("# cm de long.*?# cm de large.*?# cm de haut"),function(m,z){if(!/m3|m³/.test(z))return null;var v=iaPn(m[1])*iaPn(m[2])*iaPn(m[3])/1e6;return {v:v,fmt:function(x){return iaFr(x)+" m³"},c:[v*10,v/10,v*100,v/100,v*2],how:"volume = longueur × largeur × hauteur"}}],
+ [iaR2("composee de # couches de # cartons"),function(m){var N=iaPn(m[1]),M=iaPn(m[2]),v=N*M;return {v:v,fmt:iaFr,c:[N+M,v+M,v-M,v+N,v-N,v*2],how:"couches × cartons par couche"}}],
+ [iaR2("parcourt # km.*?# (?:€|euros?) par kilometre"),function(m){var D=iaPn(m[1]),T=iaPn(m[2]),v=D*T;return {v:v,fmt:iaMoney,c:[v*10,v/10,v+D,v-D,v*1.5,v/2],how:"kilomètres × prix du kilomètre"}}],
+ [iaR2("roule en moyenne a # km/h.*?parcourir # km"),function(m){var V=iaPn(m[1]),D=iaPn(m[2]),k=D/V;return {v:k,fmt:function(x){return iaFr(x)+" h"},c:[k+1,k-1,k+2,k*2,k/2],how:"temps = distance ÷ vitesse"}}],
+ [iaR2("vend # articles par an.*?stock moyen est de # articles"),function(m){var V=iaPn(m[1]),S=iaPn(m[2]),r=V/S;return {v:r,fmt:function(x){return iaFr(x)+" fois par an"},c:[r+1,r-1,r*2,r+2,r-2,r/2],how:"rotation = ventes ÷ stock moyen"}}],
+ [iaR2("consomme # unites par jour.*?delai.*?est de # jours.*?stock de securite est de # unites"),function(m){var C=iaPn(m[1]),J=iaPn(m[2]),SS=iaPn(m[3]),v=C*J+SS;return {v:v,fmt:function(x){return iaFr(x)+" unités"},c:[C*J,C*J+2*SS,C+J+SS,v+C,v-C],how:"point de commande = consommation × délai + stock de sécurité"}}],
+ [iaR2("sur # commandes recues, # ont ete livrees completes"),function(m){var N=iaPn(m[1]),M=iaPn(m[2]),p=M/N*100;return {v:p,fmt:function(x){return iaFr(x)+" %"},c:[p-5,p+5,p-10,p+10,100-p].filter(function(c){return c<=100}),how:"taux de service = commandes bien livrées ÷ commandes reçues"}}],
+ [iaR2("peut transporter # palettes.*?livrer # palettes"),function(m){var P=iaPn(m[1]),N=iaPn(m[2]),k=Math.ceil(N/P);return {v:k,fmt:function(x){return iaFr(x)+(x>1?" camions":" camion")},c:[k+1,k-1,Math.floor(N/P),k+2,N-P],how:"palettes à livrer ÷ palettes par camion, arrondi au-dessus"}}],
+ [iaR2("recu d'abord # unites a # (?:€|euros?) l'unite, puis # unites a # (?:€|euros?) l'unite\\.\\s*il sort # unites"),function(m,z){
+   var q1=iaPn(m[1]),a=iaPn(m[2]),q2=iaPn(m[3]),b=iaPn(m[4]),s=iaPn(m[5]); if(s>q1+q2)return null;
+   var s1=Math.min(s,q1), fifo=s1*a+(s-s1)*b, s2=Math.min(s,q2), lifo=s2*b+(s-s2)*a, isL=/lifo|dernier entre/.test(z.split("sort")[1]||""), v=isL?lifo:fifo;
+   return {v:v,fmt:iaMoney,c:[isL?fifo:lifo,s*(a+b)/2,s*a,s*b],how:isL?"LIFO : on sort d’abord les dernières unités arrivées":"FIFO : on sort d’abord les premières unités arrivées"}}],
+ [iaR2("transporte # colis qui pesent chacun # kg"),function(m,z){if(!/tonne/.test(z))return null;var K=iaPn(m[1]),W=iaPn(m[2]),v=W*K/1000;return {v:v,fmt:function(x){return iaFr(x)+" t"},c:[v*10,v/10,v*100,v/100,v*2],how:"colis × poids, puis kilos → tonnes (÷ 1 000)"}}],
+ [iaR2("stock moyen est de # unites valant # (?:€|euros?) chacune.*?# ?% de la valeur"),function(m){var S=iaPn(m[1]),P=iaPn(m[2]),t=iaPn(m[3]),v=S*P*t/100;return {v:v,fmt:iaMoney,c:[v*10,v/10,S*P,S*t,v*2],how:"valeur du stock × taux de possession"}}],
+ [iaR2("stock est de # unites\\.\\s*les ventes sont de # unites par semaine"),function(m){var S=iaPn(m[1]),V=iaPn(m[2]),k=S/(V/7);return {v:k,fmt:function(x){return iaFr(x)+(x>1?" jours":" jour")},c:[k*7,k+7,k+1,k-1,k*2],how:"stock ÷ ventes par jour"}}]
+];
+function iaCalc(q){
+  var z=iaNz(q);
+  for(var k=0;k<IA_SOLV.length;k++){var m=z.match(IA_SOLV[k][0]); if(m){var r=null; try{r=IA_SOLV[k][1](m,z)}catch(e){r=null} if(r&&isFinite(r.v))return r}}
+  return null;
+}
+function iaTermsIn(q){
+  var z=iaNz(q);
+  return IA_TERMES.filter(function(t){return new RegExp("(^|[^a-z0-9])"+iaEsc(iaNz(t[0]))+"s?($|[^a-z0-9])").test(z)}).sort(function(a,b){return b[0].length-a[0].length});
+}
+function iaDefBest(q){
+  var sc=IA_TERMES.map(function(t){return {t:t,s:iaCover(t[1],q)}}).sort(function(a,b){return b.s-a.s});
+  return sc[0]&&sc[0].s>=.6&&(!sc[1]||sc[0].s-sc[1].s>=.15)?sc[0].t:null;
+}
+function iaFactBest(q){
+  var sc=IA_FAITS.map(function(f){return {f:f,s:iaCover(f[0].replace("{x}",""),q)}}).sort(function(a,b){return b.s-a.s});
+  return sc[0]&&sc[0].s>=.7&&(!sc[1]||sc[0].s-sc[1].s>=.15)?sc[0].f:null;
+}
+function iaVrai(q){
+  var z=iaNz(q).replace(/[.\s]+$/,"");
+  for(var k=0;k<IA_FAITS.length;k++){
+    var f=IA_FAITS[k], tpl=iaNz(f[0]).replace(/[.\s]+$/,""), re=new RegExp("^"+iaEsc(tpl).replace("\\{x\\}","(.+?)")+"$"), m=z.match(re);
+    if(m){var cap=iaNz(m[1]); if(cap===iaNz(f[1]))return true; if(f[2].some(function(w){return iaNz(w)===cap}))return false}
+  }
+  var tin=iaTermsIn(q);
+  if(tin.length){
+    var t=tin[0], own=iaCover(t[1],q), oth=0;
+    IA_TERMES.forEach(function(x){if(x!==t){var c=iaCover(x[1],q);if(c>oth)oth=c}});
+    if(own>=.8&&own>=oth)return true; if(oth>=.8&&oth>own)return false;
+  }
+  return null;
+}
+function iaBank(q,type){
+  var best=null,bs=0;
+  QUESTIONS.forEach(function(x){
+    var ty=x.vf?"vf":(x.t||"qcm"); if(ty!==type||ty==="ordre")return;
+    var s=iaJac(q,x.q); if(s>bs){bs=s;best=x}
+  });
+  if(!best||bs<.75)return null;
+  if(type==="vf")return {type:"vf",v:best.a[0]==="Faux"?"Faux":"Vrai",note:"Réponse trouvée dans une question que l’appli connaît déjà."};
+  if(type==="texte")return {type:"texte",a:best.a.slice(),note:"Réponse trouvée dans une question que l’appli connaît déjà."};
+  return {type:"qcm",a:best.a.slice(),c:best.c>1?best.c:1,note:"Réponses trouvées dans une question que l’appli connaît déjà."};
+}
+/* Renvoie {type,a,c,v,note} ou {err} */
+function iaRepondre(q,type){
+  q=String(q||"").trim(); type=type||"qcm";
+  if(!q)return {err:"Écris d’abord la question."};
+  if(type==="ordre")return {err:"L’IA ne remplit pas les questions « à remettre dans l’ordre » : écris la phrase toi-même."};
+  var sorry={err:"L’IA n’a pas reconnu cette question. Elle sait répondre aux définitions de logistique (FIFO, CMR, WMS…), à quelques mesures (palette, conteneurs, tonne…), aux vrai ou faux sur ces notions et aux calculs classiques (volume, taux de service, point de commande…)."};
+  var old=IA_NIV; IA_NIV=2;
+  try{
+    var b=iaBank(q,type); if(b)return b;
+    if(type==="vf"){var v=iaVrai(q); return v===null?sorry:{type:"vf",v:v?"Vrai":"Faux",note:"L’IA pense que c’est "+(v?"vrai":"faux")+"."}}
+    var c=iaCalc(q);
+    if(c){
+      if(type==="texte"){var tx=[iaFr(c.v)]; var f2=c.fmt(c.v); if(tx.indexOf(f2)<0)tx.push(f2); return {type:"texte",a:tx,note:"Calcul : "+c.how+" → "+f2+"."}}
+      return {type:"qcm",a:iaNum(c.v,c.fmt,c.c),c:1,note:"Calcul : "+c.how+" → "+c.fmt(c.v)+" (bonne réponse en 1re)."};
+    }
+    var f=iaFactBest(q);
+    if(f){
+      if(type==="texte")return {type:"texte",a:[f[1]],note:"Réponse : "+f[1]+"."};
+      var a=[f[1]].concat(f[2]); return {type:"qcm",a:a,c:1,note:"Réponse : "+f[1]+" (bonne réponse en 1re)."};
+    }
+    var tin=iaTermsIn(q), db=iaDefBest(q), t=null, toTerm=false;
+    if(db&&(!tin.length||tin[0]!==db)){t=db;toTerm=true}
+    else if(tin.length){t=tin[0]}
+    if(t){
+      var ans=toTerm?t[0]:iaCap(t[1]);
+      if(type==="texte")return {type:"texte",a:[toTerm?t[0]:t[1]],note:"Réponse : "+ans+"."};
+      var oth=iaAutres(t,3).map(function(x){return toTerm?x[0]:iaCap(x[1])});
+      return {type:"qcm",a:[ans].concat(oth),c:1,note:"Réponse : "+ans+" (bonne réponse en 1re, les autres sont inventées)."};
+    }
+    return sorry;
+  }finally{IA_NIV=old}
+}
+
 /* ---------- ✍️ Atelier collaboratif : créer un quiz à plusieurs, en direct (professeurs) ---------- */
 var AT=null, AL_UNSUB=null, AT_COLORS=["#f77f00","#1f9d63","#3a86ff","#d64545","#8e5bd6","#c99700","#0aa5a5","#d6529a"];
 (function(){
@@ -2058,6 +2178,12 @@ function atPut(a,k,path,f,val,now){
     return dbRoot.doc(path).update(o).then(function(){if(a.pend[k]===v)delete a.pend[k]},function(){delete a.pend[k];var m=$("msg");if(m)m.textContent="Un changement n’a pas pu être envoyé. Vérifie ta connexion."});
   };
   if(now)a.go[k](); else a.tm[k]=setTimeout(a.go[k],400);
+}
+function atWriteMany(a,qid,obj){
+  var ks=Object.keys(obj), o={};
+  ks.forEach(function(f){var k=qid+"."+f;clearTimeout(a.tm[k]);delete a.tm[k];delete a.go[k];a.pend[k]=obj[f];o[f]=obj[f]});
+  o.by=ME.prenom;o.byid=ME.id;o.u=Date.now();
+  return dbRoot.doc("atq/"+a.id+"/"+qid).update(o).then(function(){ks.forEach(function(f){var k=qid+"."+f;if(a.pend[k]===obj[f])delete a.pend[k]})},function(){ks.forEach(function(f){delete a.pend[qid+"."+f]});var m=$("msg");if(m)m.textContent="Un changement n’a pas pu être envoyé. Vérifie ta connexion."});
 }
 function atWrite(a,qid,f,val,now){atPut(a,qid+"."+f,"atq/"+a.id+"/"+qid,f,val,now)}
 function atWriteP(a,f,val,now){atPut(a,"meta."+f,"ateliers/"+a.id,f,val,now)}
@@ -2132,6 +2258,7 @@ function atBlock(a,qid){
   var box=el('<div class="item atq"><div class="row" style="margin:0;justify-content:space-between;align-items:center"><strong class="qn"></strong><span class="eb hidden"></span></div>'+
    '<label>Question</label><input type="text" data-f="q">'+
    '<label>Type de question</label><select data-f="t"><option value="qcm">Choix multiple</option><option value="vf">Vrai ou faux</option><option value="ordre">Remettre les mots dans l’ordre</option><option value="texte">Réponse à écrire</option></select>'+
+   '<div class="row" style="margin:8px 0 0"><button class="btn ghost sm f-ia" type="button">🤖 Remplir la réponse avec l’IA</button></div><div class="note ian"></div>'+
    '<div class="s-qcm"><div class="ars"></div><div class="row" style="margin-top:8px"><button class="btn ghost sm f-add" type="button">+ Ajouter une réponse</button><button class="btn ghost sm f-rem" type="button">Retirer la dernière réponse</button></div></div>'+
    '<div class="s-vf hidden"><label>Bonne réponse</label><select data-f="v"><option value="Vrai">Vrai</option><option value="Faux">Faux</option></select></div>'+
    '<div class="s-or hidden"><label>Phrase ou texte dans le bon ordre</label><textarea class="ta" rows="3" data-f="o"></textarea><div class="note orn"></div></div>'+
@@ -2171,6 +2298,27 @@ function atBlock(a,qid){
       if(f==="o")orNote();
     };
   });
+  blk.local=function(obj){
+    Object.keys(obj).forEach(function(f){var i=box.querySelector('[data-f="'+f+'"]');if(!i)return;if(i.type==="checkbox")i.checked=obj[f]==1;else i.value=String(obj[f])});
+    if(obj.n!=null)blk.n=obj.n;
+    var rows=ars.children;
+    for(var k=0;k<8;k++){rows[k].classList.toggle("hidden",k>=blk.n);rows[k].querySelector('[data-f="a'+k+'"]').classList.toggle("ok-input",k<blk.n&&rows[k].querySelector('[data-f="c'+k+'"]').checked)}
+    box.querySelector(".f-add").disabled=blk.n>=8; box.querySelector(".f-rem").disabled=blk.n<=2;
+  };
+  var iaBtn=box.querySelector(".f-ia"), ian=box.querySelector(".ian");
+  iaBtn.onclick=function(){
+    var t=val("t")||"qcm", r=iaRepondre(val("q"),t);
+    if(r.err){ian.textContent=r.err;return}
+    var has=t==="qcm"?[0,1,2,3,4,5,6,7].some(function(k){return val("a"+k).trim()}):t==="texte"?!!val("x").trim():false;
+    if(has&&iaBtn.dataset.ok!=="1"){iaBtn.dataset.ok="1";iaBtn.textContent="Remplacer les réponses ?";setTimeout(function(){iaBtn.dataset.ok="";iaBtn.textContent="🤖 Remplir la réponse avec l’IA"},3500);return}
+    iaBtn.dataset.ok=""; iaBtn.textContent="🤖 Remplir la réponse avec l’IA";
+    var obj={};
+    if(r.type==="qcm"){var n=Math.max(2,Math.min(8,r.a.length));obj.n=n;for(var k=0;k<8;k++){obj["a"+k]=k<n?r.a[k]:"";obj["c"+k]=k<n&&k<(r.c||1)?1:0}}
+    else if(r.type==="vf")obj.v=r.v;
+    else obj.x=r.a.join(" | ");
+    blk.local(obj); atWriteMany(a,qid,obj);
+    ian.textContent="🤖 "+r.note;
+  };
   box.querySelector(".f-add").onclick=function(){if(blk.n<8)atWrite(a,qid,"n",blk.n+1,true)};
   box.querySelector(".f-rem").onclick=function(){if(blk.n>2)atWrite(a,qid,"n",blk.n-1,true)};
   ["Des fois","Facile","Difficile"].forEach(function(t){var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=t;
