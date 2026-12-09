@@ -488,7 +488,7 @@ function ml(x,o){if(x.b)o.b=true;var c=parseInt(x.c,10);if(!o.vf&&!o.t&&c>1&&c<=
 function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" data-mid="'+d.img+'">';if(d.yt&&/^[A-Za-z0-9_-]{11}$/.test(d.yt))h+='<div class="note ytph" data-yt="'+d.yt+'">🎬 Vidéo YouTube : <a href="https://youtu.be/'+d.yt+'" target="_blank" rel="noopener">ouvrir</a></div>';else if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="auto" data-mid="'+d.vid+'"></video>';return h}
 var ART=location.origin+location.pathname;
 var QUESTIONS=DEFAULTS.concat(NEWDEF), PARTIES=[], curParty=null, run=[], i=0, score=0, locked=false, isAdmin=false;
-var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftIa=0, draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
+var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftIa=0, draft=null, target=null, view="home", pendingBoard=/^#ecran-p-[a-z0-9]+/.test(location.hash), pendingHash=!pendingBoard&&/p-[a-z0-9]+/.test(location.hash);
 var app=document.getElementById("app");
 function shuffle(a){a=a.slice();for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=a[k];a[k]=a[j];a[j]=t}return a}
 function el(h){var d=document.createElement("div");d.innerHTML=h;return d.firstChild}
@@ -1000,7 +1000,7 @@ async function sha(t){var b=await crypto.subtle.digest("SHA-256",new TextEncoder
 function rnd(){return Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
 function remember(id){try{if(id)localStorage.setItem("quiz_compte",id);else localStorage.removeItem("quiz_compte")}catch(e){}}
 function logout(){ME=null;isAdmin=false;remember(null);curParty=null;authView("Tu es déconnecté.")}
-function afterLogin(){ isAdmin=!!(ME&&ME.role==="prof"); if(pendingHash&&PARTIES.length){pendingHash=false;fromHash()} else start() }
+function afterLogin(){ isAdmin=!!(ME&&ME.role==="prof"); if(pendingBoard){if(PARTIES.length){pendingBoard=false;ecranPage()}else{view="ecran";app.innerHTML='<div class="card"><p class="lead">Chargement du classement…</p></div>'}return} if(pendingHash&&PARTIES.length){pendingHash=false;fromHash()} else start() }
 function authView(msg){
   view="auth"; var create=authMode==="create";
   var body;
@@ -1337,13 +1337,41 @@ function salleMaj(){ /* appelé quand les parties changent */
 function isHostOf(p){return !!(ME&&(ME.role==="prof"||(p&&mine(p))))}
 function hostScreen(p){
   view="host"; curParty=p; stopLive(); stopTimer(); stopWait(); livePid=p.id; liveRows=[];
-  app.innerHTML='<div class="card"><div class="eyebrow"></div><h1 class="title" id="ht">Classement en direct</h1><p class="lead"><span class="pulse" id="hp"></span> <span id="hs"></span></p><div class="note hidden" id="board"></div><div class="live" id="lv"></div><div class="row" style="margin-top:12px"><button class="btn ghost" id="mn">Menu</button></div></div>';
-  hostFinal=false; app.querySelector(".eyebrow").textContent=p.name; graderNote(p);
+  app.innerHTML='<div class="card"><div class="eyebrow"></div><h1 class="title" id="ht">Classement en direct</h1><p class="lead"><span class="pulse" id="hp"></span> <span id="hs"></span></p><div class="note hidden" id="board"></div><div class="live" id="lv"></div><div class="note hidden" id="ecn"></div><div class="row" style="margin-top:12px"><button class="btn" id="ec">📺 Ouvrir le classement dans une nouvelle page</button><button class="btn ghost" id="mn">Menu</button></div></div>';
+  ECRAN=false; hostFinal=false;
+  $("ec").onclick=function(){var ok=openEcran(p);$("ecn").classList.toggle("hidden",ok);if(!ok)$("ecn").textContent="Ton navigateur a bloqué la nouvelle page. Autorise les fenêtres pop-up pour ce site, puis clique de nouveau sur le bouton."};
+  if(!ecranTried[p.id]){ecranTried[p.id]=true;if(!openEcran(p)){$("ecn").classList.remove("hidden");$("ecn").textContent="Pour voir le classement sur une autre page, clique sur « Ouvrir le classement dans une nouvelle page »."}} app.querySelector(".eyebrow").textContent=p.name; graderNote(p);
   $("mn").onclick=function(){stopLive();start()};
   dbRoot.collection("personnages").get().then(function(pq){pq.docs.forEach(function(d){var x=d.data(),l=lire(x.liste)||[];liveAV[d.id]=l.filter(function(c){return c.id===x.actif})[0]||l[0]||null});hostRender(p)}).catch(function(){});
   liveUnsub=dbRoot.collection("scores").where("partie","==",p.id).onSnapshot(function(snap){
     if(view!=="host"){stopLive();return}
     liveRows=snap.docs.map(function(d){return d.data()}); hostRender(p);
+  });
+  hostRender(p);
+}
+var ECRAN=false, ECRANPID="", ecranWin={}, ecranTried={};
+function ecranUrl(p){return ART+"#ecran-"+p.id}
+function openEcran(p){
+  var w=ecranWin[p.id]; if(w&&!w.closed){try{w.focus()}catch(e){}return true}
+  var nw=null; try{nw=window.open(ecranUrl(p),"ecran_"+p.id)}catch(e){}
+  if(nw){ecranWin[p.id]=nw;return true}
+  return false;
+}
+function ecranMsg(t){view="ecran";ECRAN=true;app.innerHTML='<div class="card"><div class="eyebrow">Classement</div><p class="lead"></p></div>';app.querySelector(".lead").textContent=t}
+function ecranPage(){
+  var m=location.hash.match(/^#ecran-(p-[a-z0-9]+)/); ECRANPID=m?m[1]:"";
+  view="ecran"; ECRAN=true; stopLive(); stopTimer(); stopWait();
+  var p=PARTIES.filter(function(x){return x.id===ECRANPID})[0];
+  if(!p)return ecranMsg("Cette partie n’existe pas ou plus.");
+  if(!isHostOf(p))return ecranMsg("Cette page est réservée au professeur de la partie.");
+  curParty=p; livePid=p.id; liveRows=[]; hostFinal=false;
+  app.innerHTML='<div class="card"><div class="eyebrow"></div><h1 class="title" id="ht">Classement en direct</h1><p class="lead"><span class="pulse" id="hp"></span> <span id="hs"></span></p><div class="note hidden" id="board"></div><div class="live" id="lv" style="font-size:1.1em"></div></div>';
+  app.querySelector(".eyebrow").textContent=p.name;
+  function fresh(){return PARTIES.filter(function(x){return x.id===ECRANPID})[0]||p}
+  dbRoot.collection("personnages").get().then(function(pq){pq.docs.forEach(function(d){var x=d.data(),l=lire(x.liste)||[];liveAV[d.id]=l.filter(function(c){return c.id===x.actif})[0]||l[0]||null});if(view==="ecran")hostRender(fresh())}).catch(function(){});
+  liveUnsub=dbRoot.collection("scores").where("partie","==",p.id).onSnapshot(function(snap){
+    if(view!=="ecran"){stopLive();return}
+    liveRows=snap.docs.map(function(d){return d.data()}); hostRender(fresh());
   });
   hostRender(p);
 }
@@ -1388,7 +1416,7 @@ function hostRender(p){
   var all=rows.length>0&&done===rows.length;
   if($("board")){if(all){$("board").classList.remove("hidden");if(!hostFinal){hostFinal=true;loadBoard()}}else{$("board").classList.add("hidden");hostFinal=false}}
   $("ht").textContent=all?"Classement final":"Classement en direct"; if($("hp"))$("hp").style.display=all?"none":"";
-  $("hs").textContent=(all?"Partie terminée · ":"")+rows.length+" joueur"+(rows.length>1?"s":"")+(all?"":" · "+done+" ont terminé")+(rows.length?" · clique sur « Voir » pour suivre un joueur":"");
+  $("hs").textContent=(all?"Partie terminée · ":"")+rows.length+" joueur"+(rows.length>1?"s":"")+(all?"":" · "+done+" ont terminé")+(rows.length&&!ECRAN?" · clique sur « Voir » pour suivre un joueur":"");
   box.innerHTML='<div class="lvl" style="max-height:none"></div>';
   var l=box.querySelector(".lvl");
   rows.forEach(function(r,k){
@@ -1396,7 +1424,7 @@ function hostRender(p){
     c.querySelector(".rk").textContent=(all&&k<3)?["🥇","🥈","🥉"][k]:k+1;
     c.querySelector(".av").innerHTML=avatar(r.uid?liveAV[r.uid]:null,34);
     c.querySelector(".nm").textContent=r.prenom+" "+r.nom;
-    if(r.uid){var vb=document.createElement("button");vb.className="btn sm ghost vw";vb.textContent="👁 Voir";vb.title="Voir l’écran de ce joueur";vb.setAttribute("aria-label","Voir l’écran de "+r.prenom+" "+r.nom);vb.onclick=function(){povView(p,r.uid)};c.appendChild(vb)}
+    if(r.uid&&!ECRAN){var vb=document.createElement("button");vb.className="btn sm ghost vw";vb.textContent="👁 Voir";vb.title="Voir l’écran de ce joueur";vb.setAttribute("aria-label","Voir l’écran de "+r.prenom+" "+r.nom);vb.onclick=function(){povView(p,r.uid)};c.appendChild(vb)}
     c.querySelector(".pg").textContent=fin?"Terminé":"Question "+Math.min((r.qn||0)+1,n)+"/"+n;
     c.querySelector(".pt").textContent=pl(r.points||0);
     l.appendChild(c);
@@ -2855,8 +2883,9 @@ async function openAtelier(id){
 /* ---------- Démarrage ---------- */
 function kickParty(){stopTimer();stopWait();stopLive();stopPov();sortirSalle();REVTOK++;curParty=null;partiesView("Cette partie a été supprimée : tu as été retiré de la partie.")}
 async function purgerScores(id){try{await dbRoot.doc("rapide/"+id).delete()}catch(e){}try{var q=await dbRoot.collection("scores").where("partie","==",id).get();for(var n=0;n<q.docs.length;n++)await dbRoot.doc("scores/"+q.docs[n].id).delete()}catch(e){}}
-function refresh(){if(!ME)return;if(view==="salle"&&curParty)return salleMaj();if(view==="home")start();else if(view==="parties"&&!document.activeElement.matches("input"))partiesView($("msg")?$("msg").textContent:"")}
+function refresh(){if(!ME||view==="ecran")return;if(view==="salle"&&curParty)return salleMaj();if(view==="home")start();else if(view==="parties"&&!document.activeElement.matches("input"))partiesView($("msg")?$("msg").textContent:"")}
 function fromHash(){
+  if(/^#ecran-/.test(location.hash))return;
   var m=location.hash.match(/p-[a-z0-9]+/); if(!m)return;
   var p=PARTIES.filter(function(x){return x.id===m[0]})[0];
   if(p)play(p); else partiesView("Cette partie n’existe pas ou plus.");
@@ -2946,6 +2975,8 @@ function makeDb(){
     dbMain.onSnapshot(function(s){var d=s.exists&&s.data(),it=d&&lire(d.items);if(it&&it.length)QUESTIONS=(d.vf?it:it.concat(VFDEF.map(cp))).concat(d.nt?[]:NEWDEF.map(cp));refresh()});
     db.collection("parties").onSnapshot(function(snap){
       PARTIES=snap.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,max:x.max||0,etat:x.etat||"lancee",chef:x.chef||"",ia:parseInt(x.ia,10)>0?Math.min(30,parseInt(x.ia,10)):0,iatm:parseInt(x.iatm,10)>0?parseInt(x.iatm,10):0,ianiv:nivOf(x.ianiv),t:x.t||0,items:lire(x.items)||[]}}).sort(function(a,b){return a.t-b.t});
+      if(pendingBoard&&ME){pendingBoard=false;ecranPage();return}
+      if(view==="ecran"){if(ECRANPID&&!PARTIES.some(function(x){return x.id===ECRANPID})){stopLive();ecranMsg("Cette partie est terminée ou a été supprimée.")}return}
       if(ME&&curParty&&curParty.id&&!PARTIES.some(function(x){return x.id===curParty.id})&&!($("re")&&$("board"))){kickParty();return}
       if(ME&&view==="editor"&&target&&target.kind==="party"&&!PARTIES.some(function(x){return x.id===target.id})){partiesView("La partie a été supprimée.");return}
       if(pendingHash&&ME){pendingHash=false;fromHash()}else refresh();
