@@ -1928,14 +1928,14 @@ function renderEditor(msg){
       else{delete it.vf;delete it.t;it.a=["","","",""];it.c=1}
       renderEditor("")};
     box.appendChild(tr);
-    var ib=el('<div><div class="row" style="margin:8px 0 0"><button class="btn ghost sm" type="button">🤖 Remplir la réponse avec l’IA</button></div><div class="note ian"></div></div>');
+    var ib=el('<div><div class="row" style="margin:8px 0 0"><button class="btn sm" type="button">🤖 Aide à la réponse</button></div><div class="note ian"></div></div>');
     var ibtn=ib.querySelector("button"), inote=ib.querySelector(".ian");
     if(EDNOTE&&EDNOTE.it===it)inote.textContent=EDNOTE.t;
     ibtn.onclick=function(){
       var ty=it.vf?"vf":(it.t||"qcm"), r=iaRepondre(it.q,ty);
       if(r.err){inote.textContent=r.err;return}
       var has=ty==="qcm"?it.a.some(function(x){return (x||"").trim()}):ty==="texte"?!!(it.raw!==undefined?it.raw:it.a.join("")).trim():false;
-      if(has&&ibtn.dataset.ok!=="1"){ibtn.dataset.ok="1";ibtn.textContent="Remplacer les réponses ?";setTimeout(function(){ibtn.dataset.ok="";ibtn.textContent="🤖 Remplir la réponse avec l’IA"},3500);return}
+      if(has&&ibtn.dataset.ok!=="1"){ibtn.dataset.ok="1";ibtn.textContent="Remplacer les réponses ?";setTimeout(function(){ibtn.dataset.ok="";ibtn.textContent="🤖 Aide à la réponse"},3500);return}
       delete it.raw;
       if(r.type==="qcm"){it.a=r.a.slice();it.c=r.c>1?r.c:1;delete it.vf;delete it.t}
       else if(r.type==="vf")it.a=r.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"];
@@ -1943,7 +1943,7 @@ function renderEditor(msg){
       EDNOTE={it:it,t:"🤖 "+r.note};
       renderEditor("");
     };
-    box.appendChild(ib);
+    box.insertBefore(ib,tr);
     var tw=el('<div><label>Temps pour répondre (secondes, entre 5 et 300)</label><input type="number" min="5" max="300"></div>'), ti=tw.querySelector("input"); ti.value=it.tm||30; ti.oninput=function(e){it.tm=e.target.value}; box.appendChild(tw);
     var lw=el('<div><label>Étiquette (facultatif, ex. « Des fois »)</label><input type="text" maxlength="30"><div class="chips" style="margin-top:6px"></div></div>'), li=lw.querySelector("input"); li.value=it.lb||""; li.oninput=function(e){it.lb=e.target.value};
     ["Des fois","Facile","Difficile"].forEach(function(t){var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=t;c.onclick=function(){it.lb=t;li.value=t};lw.querySelector(".chips").appendChild(c)});
@@ -2073,9 +2073,17 @@ function iaCalc(q){
   for(var k=0;k<IA_SOLV.length;k++){var m=z.match(IA_SOLV[k][0]); if(m){var r=null; try{r=IA_SOLV[k][1](m,z)}catch(e){r=null} if(r&&isFinite(r.v))return r}}
   return null;
 }
+function iaLev(a,b){var d=[],i,j;for(i=0;i<=a.length;i++){d[i]=[i]}for(j=1;j<=b.length;j++)d[0][j]=j;for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));return d[a.length][b.length]}
 function iaTermsIn(q){
   var z=iaNz(q);
-  return IA_TERMES.filter(function(t){return new RegExp("(^|[^a-z0-9])"+iaEsc(iaNz(t[0]))+"s?($|[^a-z0-9])").test(z)}).sort(function(a,b){return b[0].length-a[0].length});
+  var r=IA_TERMES.filter(function(t){return new RegExp("(^|[^a-z0-9])"+iaEsc(iaNz(t[0]))+"s?($|[^a-z0-9])").test(z)}).sort(function(a,b){return b[0].length-a[0].length});
+  if(r.length)return r;
+  var ws=z.split(/[^a-z0-9]+/).filter(function(w){return w.length>=5});
+  return IA_TERMES.filter(function(t){var tz=iaNz(t[0]); if(/[^a-z0-9]/.test(tz)||tz.length<5)return false; return ws.some(function(w){return iaLev(w,tz)<=1||iaLev(w,tz+"s")<=1})});
+}
+function iaDefLoose(q){
+  var sc=IA_TERMES.map(function(t){return {t:t,s:iaCover(t[1],q)}}).sort(function(a,b){return b.s-a.s});
+  return sc[0]&&sc[0].s>=.4&&(!sc[1]||sc[0].s-sc[1].s>=.1)?sc[0].t:null;
 }
 function iaDefBest(q){
   var sc=IA_TERMES.map(function(t){return {t:t,s:iaCover(t[1],q)}}).sort(function(a,b){return b.s-a.s});
@@ -2138,6 +2146,12 @@ function iaRepondre(q,type){
       if(type==="texte")return {type:"texte",a:[toTerm?t[0]:t[1]],note:"Réponse : "+ans+"."};
       var oth=iaAutres(t,3).map(function(x){return toTerm?x[0]:iaCap(x[1])});
       return {type:"qcm",a:[ans].concat(oth),c:1,note:"Réponse : "+ans+" (bonne réponse en 1re, les autres sont inventées)."};
+    }
+    var lo=iaDefLoose(q);
+    if(lo){
+      var ans2=lo[0], oth2=iaAutres(lo,3).map(function(x){return x[0]});
+      if(type==="texte")return {type:"texte",a:[lo[0]],note:"L’IA n’est pas sûre : elle propose « "+lo[0]+" ». Vérifie !"};
+      return {type:"qcm",a:[ans2].concat(oth2),c:1,note:"L’IA n’est pas sûre : elle propose « "+ans2+" » en 1re. Vérifie !"};
     }
     return sorry;
   }finally{IA_NIV=old}
@@ -2256,9 +2270,8 @@ function atListView(msg){
 /* ----- Une question (bloc d’édition) ----- */
 function atBlock(a,qid){
   var box=el('<div class="item atq"><div class="row" style="margin:0;justify-content:space-between;align-items:center"><strong class="qn"></strong><span class="eb hidden"></span></div>'+
-   '<label>Question</label><input type="text" data-f="q">'+
+   '<label>Question</label><input type="text" data-f="q"><div class="row" style="margin:8px 0 0"><button class="btn sm f-ia" type="button">🤖 Aide à la réponse</button></div><div class="note ian"></div>'+
    '<label>Type de question</label><select data-f="t"><option value="qcm">Choix multiple</option><option value="vf">Vrai ou faux</option><option value="ordre">Remettre les mots dans l’ordre</option><option value="texte">Réponse à écrire</option></select>'+
-   '<div class="row" style="margin:8px 0 0"><button class="btn ghost sm f-ia" type="button">🤖 Remplir la réponse avec l’IA</button></div><div class="note ian"></div>'+
    '<div class="s-qcm"><div class="ars"></div><div class="row" style="margin-top:8px"><button class="btn ghost sm f-add" type="button">+ Ajouter une réponse</button><button class="btn ghost sm f-rem" type="button">Retirer la dernière réponse</button></div></div>'+
    '<div class="s-vf hidden"><label>Bonne réponse</label><select data-f="v"><option value="Vrai">Vrai</option><option value="Faux">Faux</option></select></div>'+
    '<div class="s-or hidden"><label>Phrase ou texte dans le bon ordre</label><textarea class="ta" rows="3" data-f="o"></textarea><div class="note orn"></div></div>'+
@@ -2310,8 +2323,8 @@ function atBlock(a,qid){
     var t=val("t")||"qcm", r=iaRepondre(val("q"),t);
     if(r.err){ian.textContent=r.err;return}
     var has=t==="qcm"?[0,1,2,3,4,5,6,7].some(function(k){return val("a"+k).trim()}):t==="texte"?!!val("x").trim():false;
-    if(has&&iaBtn.dataset.ok!=="1"){iaBtn.dataset.ok="1";iaBtn.textContent="Remplacer les réponses ?";setTimeout(function(){iaBtn.dataset.ok="";iaBtn.textContent="🤖 Remplir la réponse avec l’IA"},3500);return}
-    iaBtn.dataset.ok=""; iaBtn.textContent="🤖 Remplir la réponse avec l’IA";
+    if(has&&iaBtn.dataset.ok!=="1"){iaBtn.dataset.ok="1";iaBtn.textContent="Remplacer les réponses ?";setTimeout(function(){iaBtn.dataset.ok="";iaBtn.textContent="🤖 Aide à la réponse"},3500);return}
+    iaBtn.dataset.ok=""; iaBtn.textContent="🤖 Aide à la réponse";
     var obj={};
     if(r.type==="qcm"){var n=Math.max(2,Math.min(8,r.a.length));obj.n=n;for(var k=0;k<8;k++){obj["a"+k]=k<n?r.a[k]:"";obj["c"+k]=k<n&&k<(r.c||1)?1:0}}
     else if(r.type==="vf")obj.v=r.v;
