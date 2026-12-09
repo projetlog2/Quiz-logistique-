@@ -1932,16 +1932,16 @@ function renderEditor(msg){
     var ibtn=ib.querySelector("button"), inote=ib.querySelector(".ian");
     if(EDNOTE&&EDNOTE.it===it)inote.textContent=EDNOTE.t;
     ibtn.onclick=function(){
-      var ty=it.vf?"vf":(it.t||"qcm"), r=iaRepondre(it.q,ty);
-      if(r.err){inote.textContent=r.err;return}
+      var ty=it.vf?"vf":(it.t||"qcm");
       var has=ty==="qcm"?it.a.some(function(x){return (x||"").trim()}):ty==="texte"?!!(it.raw!==undefined?it.raw:it.a.join("")).trim():false;
-      if(has&&ibtn.dataset.ok!=="1"){ibtn.dataset.ok="1";ibtn.textContent="Remplacer les réponses ?";setTimeout(function(){ibtn.dataset.ok="";ibtn.textContent="🤖 Aide à la réponse"},3500);return}
-      delete it.raw;
-      if(r.type==="qcm"){it.a=r.a.slice();it.c=r.c>1?r.c:1;delete it.vf;delete it.t}
-      else if(r.type==="vf")it.a=r.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"];
-      else it.a=r.a.slice();
-      EDNOTE={it:it,t:"🤖 "+r.note};
-      renderEditor("");
+      iaRun(ibtn,inote,it.q,ty,has,function(r){
+        delete it.raw;
+        if(r.type==="qcm"){it.a=r.a.slice();it.c=r.c>1?r.c:1;delete it.vf;delete it.t}
+        else if(r.type==="vf")it.a=r.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"];
+        else it.a=r.a.slice();
+        EDNOTE={it:it,t:"🤖 "+r.note};
+        renderEditor("");
+      });
     };
     box.insertBefore(ib,tr);
     var tw=el('<div><label>Temps pour répondre (secondes, entre 5 et 300)</label><input type="number" min="5" max="300"></div>'), ti=tw.querySelector("input"); ti.value=it.tm||30; ti.oninput=function(e){it.tm=e.target.value}; box.appendChild(tw);
@@ -2157,6 +2157,72 @@ function iaRepondre(q,type){
   }finally{IA_NIV=old}
 }
 
+
+/* ----- IA complète (optionnelle) : lit n’importe quelle question avec une clé personnelle, enregistrée uniquement sur cet appareil ----- */
+var IA_MODELS=["claude-haiku-5-5","claude-sonnet-5-5"];
+function iaKey(){try{return localStorage.getItem("iaKey")||""}catch(e){return ""}}
+async function iaCloud(q,type,key){
+  var sys="Tu aides un professeur de logistique à préparer un quiz pour des élèves. Tu reçois une question et son type. Réponds UNIQUEMENT par un objet JSON valide, sans texte autour ni balises, en français, avec des réponses courtes, claires et exactes. Pour un calcul, calcule soigneusement. Les mauvaises réponses doivent être plausibles mais clairement fausses.";
+  var fmt=type==="vf"?'{"reponse":"Vrai" ou "Faux","explication":"une phrase"}':type==="texte"?'{"reponses":["réponse attendue","autre formulation acceptée"],"explication":"une phrase"}':'{"bonnes":["bonne réponse"],"fausses":["fausse 1","fausse 2","fausse 3"],"explication":"une phrase"}';
+  var user="Question : "+q+"\nType : "+(type==="vf"?"vrai ou faux":type==="texte"?"réponse écrite par l’élève":"choix multiple")+"\nFormat JSON attendu : "+fmt;
+  var data=null;
+  for(var i=0;i<IA_MODELS.length&&!data;i++){
+    var res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:IA_MODELS[i],max_tokens:700,system:sys,messages:[{role:"user",content:user}]})});
+    if(res.status===401||res.status===403){var e=new Error("clé refusée");e.bad=true;throw e}
+    if(res.status===404&&i<IA_MODELS.length-1)continue;
+    if(res.status===429)throw new Error("trop de demandes, réessaie dans un instant");
+    if(!res.ok)throw new Error("erreur "+res.status);
+    data=await res.json();
+  }
+  var txt=((data&&data.content)||[]).map(function(c){return c.text||""}).join(""), m=txt.match(/\{[\s\S]*\}/);
+  if(!m)throw new Error("réponse illisible");
+  var j=JSON.parse(m[0]), ex=j.explication?" — "+String(j.explication):"", clean=function(l){var seen={};return (Array.isArray(l)?l:[]).map(function(x){return String(x==null?"":x).trim()}).filter(function(x){if(!x||seen[x])return false;seen[x]=1;return true})};
+  if(type==="vf"){var v=/faux/i.test(String(j.reponse))?"Faux":"Vrai";return {type:"vf",v:v,note:"Réponse de l’IA : "+v+ex+". Vérifie avant de publier."}}
+  if(type==="texte"){var tx=clean(j.reponses).slice(0,5);if(!tx.length)throw new Error("réponse vide");return {type:"texte",a:tx,note:"Réponse de l’IA : "+tx[0]+ex+". Vérifie avant de publier."}}
+  var ok=clean(j.bonnes).slice(0,4), ko=clean(j.fausses).filter(function(x){return ok.indexOf(x)<0}), a=ok.concat(ko).slice(0,8);
+  if(!ok.length||a.length<2)throw new Error("réponse incomplète");
+  return {type:"qcm",a:a,c:ok.length,note:"Réponse de l’IA : "+ok.join(" / ")+ex+". Vérifie avant de publier."};
+}
+async function iaAide(q,type){
+  type=type||"qcm";
+  if(type==="ordre")return iaRepondre(q,type);
+  var key=iaKey();
+  if(key){
+    try{return await iaCloud(q,type,key)}
+    catch(e){
+      if(e&&e.bad)return {err:"Ta clé a été refusée. Colle une clé valide.",needKey:true};
+      var off=iaRepondre(q,type);
+      if(!off.err){off.note+=" (L’IA complète n’a pas répondu : "+(e&&e.message?e.message:"connexion impossible")+".)";return off}
+      return {err:"L’IA complète n’a pas répondu ("+(e&&e.message?e.message:"connexion impossible")+")."};
+    }
+  }
+  var r=iaRepondre(q,type); if(r.err)r.needKey=true; return r;
+}
+function iaShowErr(note,r){
+  note.textContent=r.err;
+  if(!r.needKey)return;
+  var b=el('<div style="margin-top:8px"><div>Pour que l’IA lise <b>n’importe quelle</b> question que tu écris, active l’IA complète avec ta clé personnelle (à créer sur console.anthropic.com). Elle reste enregistrée sur cet appareil uniquement, et chaque réponse coûte une fraction de centime.</div><input type="password" placeholder="Colle ta clé ici (sk-ant-…)" autocomplete="off" style="margin-top:6px"><div class="row" style="margin-top:6px"><button class="btn sm" type="button">Enregistrer la clé</button></div></div>');
+  var inp=b.querySelector("input"), bt=b.querySelector("button");
+  bt.onclick=function(){
+    var k=inp.value.trim();
+    if(!/^sk-/.test(k)){note.textContent="Cette clé ne ressemble pas à une clé valide (elle commence par sk-).";note.appendChild(b);return}
+    try{localStorage.setItem("iaKey",k)}catch(e){}
+    note.textContent="✅ Clé enregistrée sur cet appareil. Clique encore sur « 🤖 Aide à la réponse ».";
+  };
+  note.appendChild(b);
+}
+function iaRun(btn,note,q,type,has,apply){
+  var lab="🤖 Aide à la réponse";
+  if(!String(q||"").trim()){note.textContent="Écris d’abord la question.";return}
+  if(has&&btn.dataset.ok!=="1"){btn.dataset.ok="1";btn.textContent="Remplacer les réponses ?";setTimeout(function(){btn.dataset.ok="";btn.textContent=lab},3500);return}
+  btn.dataset.ok=""; btn.disabled=true; btn.textContent="🤖 L’IA réfléchit…"; note.textContent="";
+  iaAide(q,type).then(function(r){
+    btn.disabled=false; btn.textContent=lab;
+    if(r.err){iaShowErr(note,r);return}
+    apply(r); note.textContent="🤖 "+r.note;
+  },function(){btn.disabled=false;btn.textContent=lab;note.textContent="L’IA n’a pas pu répondre."});
+}
+
 /* ---------- ✍️ Atelier collaboratif : créer un quiz à plusieurs, en direct (professeurs) ---------- */
 var AT=null, AL_UNSUB=null, AT_COLORS=["#f77f00","#1f9d63","#3a86ff","#d64545","#8e5bd6","#c99700","#0aa5a5","#d6529a"];
 (function(){
@@ -2320,17 +2386,15 @@ function atBlock(a,qid){
   };
   var iaBtn=box.querySelector(".f-ia"), ian=box.querySelector(".ian");
   iaBtn.onclick=function(){
-    var t=val("t")||"qcm", r=iaRepondre(val("q"),t);
-    if(r.err){ian.textContent=r.err;return}
+    var t=val("t")||"qcm";
     var has=t==="qcm"?[0,1,2,3,4,5,6,7].some(function(k){return val("a"+k).trim()}):t==="texte"?!!val("x").trim():false;
-    if(has&&iaBtn.dataset.ok!=="1"){iaBtn.dataset.ok="1";iaBtn.textContent="Remplacer les réponses ?";setTimeout(function(){iaBtn.dataset.ok="";iaBtn.textContent="🤖 Aide à la réponse"},3500);return}
-    iaBtn.dataset.ok=""; iaBtn.textContent="🤖 Aide à la réponse";
-    var obj={};
-    if(r.type==="qcm"){var n=Math.max(2,Math.min(8,r.a.length));obj.n=n;for(var k=0;k<8;k++){obj["a"+k]=k<n?r.a[k]:"";obj["c"+k]=k<n&&k<(r.c||1)?1:0}}
-    else if(r.type==="vf")obj.v=r.v;
-    else obj.x=r.a.join(" | ");
-    blk.local(obj); atWriteMany(a,qid,obj);
-    ian.textContent="🤖 "+r.note;
+    iaRun(iaBtn,ian,val("q"),t,has,function(r){
+      var obj={};
+      if(r.type==="qcm"){var n=Math.max(2,Math.min(8,r.a.length));obj.n=n;for(var k=0;k<8;k++){obj["a"+k]=k<n?r.a[k]:"";obj["c"+k]=k<n&&k<(r.c||1)?1:0}}
+      else if(r.type==="vf")obj.v=r.v;
+      else obj.x=r.a.join(" | ");
+      blk.local(obj); atWriteMany(a,qid,obj);
+    });
   };
   box.querySelector(".f-add").onclick=function(){if(blk.n<8)atWrite(a,qid,"n",blk.n+1,true)};
   box.querySelector(".f-rem").onclick=function(){if(blk.n>2)atWrite(a,qid,"n",blk.n-1,true)};
