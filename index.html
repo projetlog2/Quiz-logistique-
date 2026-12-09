@@ -485,7 +485,7 @@ var OKID=/^[0-9a-f]{32}$/, assetsApi=null;
 function cp(x){var o={q:x.q,a:x.a.slice()};if(x.vf)o.vf=true;if(x.t==="ordre"||x.t==="texte")o.t=x.t;if(x.lb)o.lb=x.lb;if(x.img)o.img=x.img;if(x.vid)o.vid=x.vid;if(x.tm)o.tm=x.tm;if(x.ia)o.ia=true;if(x.c>1)o.c=x.c;return o}
 function tmOf(d){var t=parseInt(d&&d.tm,10);return t>=5&&t<=300?t:30}
 function ml(x,o){var c=parseInt(x.c,10);if(!o.vf&&!o.t&&c>1&&c<=o.a.length)o.c=c;var t=parseInt(x.tm,10);if(t>=5&&t<=300&&t!==30)o.tm=t;if(typeof x.lb==="string"&&x.lb.trim())o.lb=x.lb.trim().slice(0,30);if(x.img&&OKID.test(x.img))o.img=x.img;if(x.vid&&OKID.test(x.vid))o.vid=x.vid;return o}
-function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" src="/_blob/'+d.img+'">';if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="metadata" src="/_blob/'+d.vid+'"></video>';return h}
+function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" data-mid="'+d.img+'">';if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="auto" data-mid="'+d.vid+'"></video>';return h}
 var ART=location.origin+location.pathname;
 var QUESTIONS=DEFAULTS.concat(NEWDEF), PARTIES=[], curParty=null, run=[], i=0, score=0, locked=false, isAdmin=false;
 var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftIa=0, draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
@@ -1491,7 +1491,7 @@ function tagsHtml(d){
 }
 function show(){
   if(isProf())return partiesView("Les professeurs ne peuvent pas jouer au quiz.");
-  locked=true; var rvTok=++REVTOK; view="game"; stopTimer(); stopWait(); var d=run[i], ty=qType(d), opts=d.vf?["Vrai","Faux"]:(ty==="qcm"?shuffle(d.a):[]), L=["A","B","C","D","E","F","G","H"], mh=mediaHtml(d), multi=ty==="qcm"&&(d.c||1)>1;
+  mediaPrefetch(run,i); locked=true; var rvTok=++REVTOK; view="game"; stopTimer(); stopWait(); var d=run[i], ty=qType(d), opts=d.vf?["Vrai","Faux"]:(ty==="qcm"?shuffle(d.a):[]), L=["A","B","C","D","E","F","G","H"], mh=mediaHtml(d), multi=ty==="qcm"&&(d.c||1)>1;
   app.innerHTML='<div class="card"><div class="eyebrow">'+(curParty?esc(curParty.name):"Quiz sur la logistique")+'</div>'+tagsHtml(d)+'<div class="top"><span class="meta">Question '+(i+1)+'/'+run.length+'</span>'+
    '<div class="bar"><i id="p"></i></div><span class="meta">Points : <span id="s">'+score+'</span></span></div>'+
    '<div class="timer" id="tm"><span>⏱</span><div class="tb"><i id="tbi"></i></div><b id="tt">'+tmOf(d)+' s</b></div><h2 class="q"></h2>'+mh+'<div class="opts" id="o"></div><div class="fb" id="fb"></div><div class="note hidden" id="wt"></div>'+
@@ -1505,13 +1505,20 @@ function show(){
     b.onclick=function(){if(multi){if(!locked)b.classList.toggle("sel")}else pick(b,t,d.a[0])};$("o").appendChild(b)});
   if(multi){var vb=document.createElement("button");vb.className="btn block";vb.id="vm";vb.style.marginTop="6px";vb.textContent="Valider mes réponses";vb.onclick=validMulti;$("o").appendChild(vb)}
   if(ty==="ordre")buildOrdre(d); else if(ty==="texte")buildTexte(d);
+  var vEl=app.querySelector("video.media");
+  if(vEl){vEl.removeAttribute("controls");vEl.controls=false;vEl.disablePictureInPicture=true;vEl.setAttribute("controlslist","nodownload noremoteplayback");vEl.oncontextmenu=function(){return false};$("o").classList.add("hidden")}
   var card=app.querySelector(".card"), RV=(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)?0:1200;
   if(RV){card.classList.add("rv");$("fb").textContent="Prépare-toi… les réponses se dévoilent."}
   if(curParty&&dbRoot)dbRoot.doc("scores/"+curParty.id+"~"+ME.id).update({vu:i}).catch(function(){});
   setTimeout(function(){
     if(rvTok!==REVTOK||view!=="game"||!$("o"))return;
-    locked=false; card.classList.remove("rv"); $("fb").textContent=multi?"Plusieurs bonnes réponses possibles : sélectionne-les toutes, puis valide.":(ty==="ordre"?"Touche les mots pour les placer dans le bon ordre, puis valide.":(ty==="texte"?"Écris ta réponse, puis valide.":""));
-    startTimer(); if(ty==="texte"){var tix=$("tx-i");if(tix)tix.focus()}
+    card.classList.remove("rv");
+    var go=function(){
+      if(rvTok!==REVTOK||view!=="game"||!$("o"))return;
+      $("o").classList.remove("hidden"); locked=false; $("fb").className="fb"; $("fb").textContent=multi?"Plusieurs bonnes réponses possibles : sélectionne-les toutes, puis valide.":(ty==="ordre"?"Touche les mots pour les placer dans le bon ordre, puis valide.":(ty==="texte"?"Écris ta réponse, puis valide.":""));
+      startTimer(); if(ty==="texte"){var tix=$("tx-i");if(tix)tix.focus()}
+    };
+    if(vEl)vidThen(vEl,$("fb"),go,function(){return rvTok!==REVTOK||view!=="game"}); else go();
   },RV);
 }
 function pick(b,t,good){
@@ -1970,12 +1977,12 @@ function renderEditor(msg){
     ["Des fois","Facile","Difficile"].forEach(function(t){var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=t;c.onclick=function(){it.lb=t;li.value=t};lw.querySelector(".chips").appendChild(c)});
     box.appendChild(lw);
     if(assetsApi)["img","vid"].forEach(function(key){
-      var isI=key==="img", r=el('<div><label>'+(isI?"Photo (facultatif)":"Vidéo (facultatif, 20 Mo maximum)")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
+      var isI=key==="img", r=el('<div><label>'+(isI?"Photo (facultatif)":"Vidéo (facultatif, 10 Mo maximum) : tout le monde la regarde en entier avant de pouvoir répondre")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
       if(it[key]){
-        var pv=document.createElement(isI?"img":"video"); pv.src="/_blob/"+it[key]; pv.className="thumb"; if(!isI){pv.muted=true;pv.preload="metadata"} row.appendChild(pv);
+        var pv=document.createElement(isI?"img":"video"); pv.dataset.mid=it[key]; pv.className="thumb"; if(!isI){pv.muted=true;pv.preload="metadata"} row.appendChild(pv);
         var rm=document.createElement("button"); rm.className="btn danger sm"; rm.textContent="Retirer"; rm.onclick=function(){delete it[key];renderEditor("")}; row.appendChild(rm);
       }else{
-        var fi=document.createElement("input"); fi.type="file"; fi.accept=isI?"image/png,image/jpeg,image/gif,image/webp":"video/mp4,video/webm";
+        var fi=document.createElement("input"); fi.type="file"; fi.accept=isI?"image/png,image/jpeg,image/gif,image/webp":"video/mp4,video/webm,video/quicktime";
         fi.onchange=async function(){var f=fi.files&&fi.files[0]; if(!f)return; $("msg").textContent="Envoi du fichier…";
           try{var res=await assetsApi.upload(f); it[key]=res.id; renderEditor("Fichier ajouté. N’oublie pas de cliquer sur Enregistrer.")}catch(e){renderEditor("Échec de l’envoi : "+errTxt(e))}};
         row.appendChild(fi);
@@ -2314,6 +2321,82 @@ function graderNote(p){
   else iaShowErr(box,{err:"⚠️ Cette partie contient des réponses libres. Pour que l’IA les note, active l’IA complète sur cet appareil (sinon les élèves reçoivent seulement une note approximative).",needKey:true,onSaved:function(){startGrader(p);box.textContent="🤖 Correcteur IA actif : garde cette page ouverte, les réponses libres des élèves sont notées ici pendant la partie."}});
 }
 
+
+/* ---------- 🖼️ Photos et vidéos : stockées dans ta base Firebase (par morceaux) ---------- */
+var MEDIA_CACHE={};
+function mediaRid(){var a=new Uint8Array(16);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2)}).join("")}
+async function mediaB64(blob){
+  var u8=new Uint8Array(await blob.arrayBuffer()), out="";
+  for(var k=0;k<u8.length;k+=30000)out+=String.fromCharCode.apply(null,u8.subarray(k,k+30000));
+  return btoa(out);
+}
+async function mediaResizeImg(file){
+  var bmp=await createImageBitmap(file), sc=Math.min(1,1200/Math.max(bmp.width,bmp.height)), w=Math.max(1,Math.round(bmp.width*sc)), h=Math.max(1,Math.round(bmp.height*sc));
+  var c=document.createElement("canvas"); c.width=w; c.height=h; var x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,w,h); x.drawImage(bmp,0,0,w,h);
+  return await new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error("image illisible"))},"image/jpeg",0.85)});
+}
+async function mediaUpload(file){
+  if(!dbRoot||!ME)throw new Error("tu n’es pas connecté");
+  var isV=/^video\//.test(file.type), isI=/^image\//.test(file.type);
+  if(!isV&&!isI)throw new Error("type de fichier non pris en charge");
+  var blob=file, type=file.type;
+  if(isI&&!(type==="image/gif"&&file.size<=700000)){blob=await mediaResizeImg(file);type="image/jpeg"}
+  if(isV&&file.size>10*1024*1024)throw new Error("vidéo trop lourde (10 Mo maximum) : raccourcis-la ou compresse-la");
+  if(isI&&blob.size>3*1024*1024)throw new Error("image trop lourde");
+  var b64=await mediaB64(blob), id=mediaRid(), CH=600000, n=Math.ceil(b64.length/CH), tasks=[];
+  for(var k=0;k<n;k++)tasks.push((function(k){return function(){return dbRoot.doc("mediac/"+id+"/c"+("00"+k).slice(-3)).set({d:b64.slice(k*CH,(k+1)*CH)})}})(k));
+  for(var q=0;q<tasks.length;q+=3)await Promise.all(tasks.slice(q,q+3).map(function(f){return f()}));
+  await dbRoot.doc("media/"+id).set({t:type,n:n,s:blob.size,by:ME.id,u:Date.now()});
+  MEDIA_CACHE[id]=Promise.resolve(URL.createObjectURL(blob));
+  return {id:id};
+}
+function mediaUrl(id){
+  if(MEDIA_CACHE[id])return MEDIA_CACHE[id];
+  return MEDIA_CACHE[id]=(async function(){
+    var m=await dbRoot.doc("media/"+id).get(); if(!m.exists)throw new Error("fichier introuvable");
+    var meta=m.data(), raw=await fbCall("GET","mediac/"+id), keys=Object.keys(raw||{}).sort();
+    if(keys.length!==meta.n)throw new Error("fichier incomplet");
+    var parts=keys.map(function(k){return atob(raw[k].d)}), total=0; parts.forEach(function(p){total+=p.length});
+    var u8=new Uint8Array(total), o=0; parts.forEach(function(p){for(var j=0;j<p.length;j++)u8[o++]=p.charCodeAt(j)});
+    return URL.createObjectURL(new Blob([u8],{type:meta.t}));
+  })().catch(function(e){delete MEDIA_CACHE[id];throw e});
+}
+function mediaPrefetch(list,from){
+  if(!dbRoot)return;
+  for(var k=from;k<Math.min(list.length,from+3);k++){var d=list[k]; if(!d)continue;
+    [d.img,d.vid].forEach(function(id){if(id&&OKID.test(id))mediaUrl(id).catch(function(){})})}
+}
+(function(){
+  function fill(el){
+    var id=el.dataset&&el.dataset.mid; if(!id||el.dataset.ml||!dbRoot)return; el.dataset.ml="1";
+    mediaUrl(id).then(function(u){el.src=u;el.dataset.ml="ok";el.dispatchEvent(new Event("mediaready"))},function(){el.dataset.ml="err";el.dispatchEvent(new Event("mediaerr"))});
+  }
+  function scan(n){if(n.nodeType!==1)return; if(n.dataset&&n.dataset.mid)fill(n); if(n.querySelectorAll)Array.prototype.forEach.call(n.querySelectorAll("[data-mid]"),fill)}
+  new MutationObserver(function(ms){ms.forEach(function(m){Array.prototype.forEach.call(m.addedNodes,scan)})}).observe(document.body,{childList:true,subtree:true});
+})();
+assetsApi={upload:mediaUpload};
+
+/* La vidéo d’une question : tout le monde la regarde en entier, personne ne répond avant la fin, et le temps ne tourne pas pendant ce temps. */
+function vidThen(v,fb,go,dead){
+  var fin=false, started=false, btn=null, wd=null;
+  function done(){if(fin)return;fin=true;clearTimeout(wd);if(btn){btn.remove();btn=null}v.onended=null;v.onerror=null;go()}
+  fb.className="fb"; fb.textContent="🎬 Regarde la vidéo jusqu’au bout : tu pourras répondre ensuite. Le temps ne tourne pas pendant la vidéo.";
+  v.onended=done; v.onerror=done; v.addEventListener("mediaerr",done); v.addEventListener("playing",function(){started=true});
+  wd=setTimeout(function(){if(!started)done()},45000);
+  function start(){
+    if(fin||dead())return;
+    var pr; try{pr=v.play()}catch(e){pr=null}
+    if(pr&&pr.catch)pr.catch(function(){
+      if(fin||dead()||btn)return;
+      btn=document.createElement("button"); btn.className="btn block"; btn.textContent="▶ Lancer la vidéo";
+      btn.onclick=function(){btn.remove();btn=null;var p2;try{p2=v.play()}catch(e){}if(p2&&p2.catch)p2.catch(done)};
+      v.parentNode.insertBefore(btn,v.nextSibling);
+    });
+  }
+  if(v.dataset.ml==="err")return done();
+  if(v.src&&v.readyState>=3)start(); else v.addEventListener("canplay",function f(){v.removeEventListener("canplay",f);start()});
+}
+
 /* ---------- ✍️ Atelier collaboratif : créer un quiz à plusieurs, en direct (professeurs) ---------- */
 var AT=null, AL_UNSUB=null, AT_COLORS=["#f77f00","#1f9d63","#3a86ff","#d64545","#8e5bd6","#c99700","#0aa5a5","#d6529a"];
 (function(){
@@ -2498,15 +2581,15 @@ function atBlock(a,qid){
   /* photo / vidéo */
   var meds={};
   if(assetsApi)["img","vid"].forEach(function(key){
-    var isI=key==="img", r=el('<div><label>'+(isI?"Photo (facultatif)":"Vidéo (facultatif, 20 Mo maximum)")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
+    var isI=key==="img", r=el('<div><label>'+(isI?"Photo (facultatif)":"Vidéo (facultatif, 10 Mo maximum) : tout le monde la regarde en entier avant de pouvoir répondre")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
     box.querySelector(".meds").appendChild(r);
     meds[key]=function(id){
       row.textContent=""; blk.mid[key]=id||"";
       if(id&&OKID.test(id)){
-        var pv=document.createElement(isI?"img":"video"); pv.src="/_blob/"+id; pv.className="thumb"; if(!isI){pv.muted=true;pv.preload="metadata"} row.appendChild(pv);
+        var pv=document.createElement(isI?"img":"video"); pv.dataset.mid=id; pv.className="thumb"; if(!isI){pv.muted=true;pv.preload="metadata"} row.appendChild(pv);
         var rm=document.createElement("button"); rm.type="button"; rm.className="btn danger sm"; rm.textContent="Retirer"; rm.onclick=function(){atWrite(a,qid,key,"",true);meds[key]("")}; row.appendChild(rm);
       }else{
-        var fi=document.createElement("input"); fi.type="file"; fi.accept=isI?"image/png,image/jpeg,image/gif,image/webp":"video/mp4,video/webm";
+        var fi=document.createElement("input"); fi.type="file"; fi.accept=isI?"image/png,image/jpeg,image/gif,image/webp":"video/mp4,video/webm,video/quicktime";
         fi.onchange=async function(){var f=fi.files&&fi.files[0]; if(!f)return; var m=$("msg"); if(m)m.textContent="Envoi du fichier…";
           try{var res=await assetsApi.upload(f); atWrite(a,qid,key,res.id,true); meds[key](res.id); if(m)m.textContent="Fichier ajouté."}catch(e){if(m)m.textContent="Échec de l’envoi : "+errTxt(e)}};
         row.appendChild(fi);
