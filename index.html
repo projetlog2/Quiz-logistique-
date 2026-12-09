@@ -482,10 +482,10 @@ var NEWDEF=[
  {q:"Quel sigle anglais désigne la règle « premier entré, premier sorti » ?",t:"texte",tm:30,a:["FIFO"]}
 ];
 var OKID=/^[0-9a-f]{32}$/, assetsApi=null;
-function cp(x){var o={q:x.q,a:x.a.slice()};if(x.vf)o.vf=true;if(x.t==="ordre"||x.t==="texte")o.t=x.t;if(x.lb)o.lb=x.lb;if(x.img)o.img=x.img;if(x.vid)o.vid=x.vid;if(x.tm)o.tm=x.tm;if(x.ia)o.ia=true;if(x.c>1)o.c=x.c;return o}
+function cp(x){var o={q:x.q,a:x.a.slice()};if(x.vf)o.vf=true;if(x.t==="ordre"||x.t==="texte")o.t=x.t;if(x.lb)o.lb=x.lb;if(x.img)o.img=x.img;if(x.vid)o.vid=x.vid;if(x.yt)o.yt=x.yt;if(x.tm)o.tm=x.tm;if(x.ia)o.ia=true;if(x.c>1)o.c=x.c;if(x.b)o.b=true;return o}
 function tmOf(d){var t=parseInt(d&&d.tm,10);return t>=5&&t<=300?t:30}
-function ml(x,o){var c=parseInt(x.c,10);if(!o.vf&&!o.t&&c>1&&c<=o.a.length)o.c=c;var t=parseInt(x.tm,10);if(t>=5&&t<=300&&t!==30)o.tm=t;if(typeof x.lb==="string"&&x.lb.trim())o.lb=x.lb.trim().slice(0,30);if(x.img&&OKID.test(x.img))o.img=x.img;if(x.vid&&OKID.test(x.vid))o.vid=x.vid;return o}
-function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" data-mid="'+d.img+'">';if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="auto" data-mid="'+d.vid+'"></video>';return h}
+function ml(x,o){if(x.b)o.b=true;var c=parseInt(x.c,10);if(!o.vf&&!o.t&&c>1&&c<=o.a.length)o.c=c;var t=parseInt(x.tm,10);if(t>=5&&t<=300&&t!==30)o.tm=t;if(typeof x.lb==="string"&&x.lb.trim())o.lb=x.lb.trim().slice(0,30);if(x.img&&OKID.test(x.img))o.img=x.img;if(x.vid&&OKID.test(x.vid))o.vid=x.vid;if(x.yt&&/^[A-Za-z0-9_-]{11}$/.test(x.yt))o.yt=x.yt;return o}
+function mediaHtml(d){var h="";if(d.img&&OKID.test(d.img))h+='<img class="media" alt="" data-mid="'+d.img+'">';if(d.yt&&/^[A-Za-z0-9_-]{11}$/.test(d.yt))h+='<div class="note ytph" data-yt="'+d.yt+'">🎬 Vidéo YouTube : <a href="https://youtu.be/'+d.yt+'" target="_blank" rel="noopener">ouvrir</a></div>';else if(d.vid&&OKID.test(d.vid))h+='<video class="media" controls playsinline preload="auto" data-mid="'+d.vid+'"></video>';return h}
 var ART=location.origin+location.pathname;
 var QUESTIONS=DEFAULTS.concat(NEWDEF), PARTIES=[], curParty=null, run=[], i=0, score=0, locked=false, isAdmin=false;
 var ME=null, dbRoot=null, dbState="loading", authMode="login", authRole="eleve", dbMain=null, dbParties=null, draftMax="", draftIa=0, draft=null, target=null, view="home", pendingHash=/p-[a-z0-9]+/.test(location.hash);
@@ -1485,7 +1485,7 @@ function bonusThen(ok,fb){
 }
 function tagsHtml(d){
   var multi=!d.vf&&(d.c||1)>1, t=[d.vf?"Vrai ou faux":(d.t==="ordre"?"Remets dans l’ordre":(d.t==="texte"?(d.ia?"Réponse libre · notée par l’IA":"Réponse à écrire"):(multi?"Plusieurs réponses":"Une seule réponse")))], h="";
-  t.forEach(function(x){h+='<span class="tag">'+esc(x)+'</span>'});
+  if(d.b)h+='<span class="tag cu">Partie 2</span>';t.forEach(function(x){h+='<span class="tag">'+esc(x)+'</span>'});
   if(d.lb&&t.indexOf(d.lb)<0)h+='<span class="tag cu">'+esc(d.lb)+'</span>';
   return '<div class="tags">'+h+'</div>';
 }
@@ -1507,6 +1507,7 @@ function show(){
   if(ty==="ordre")buildOrdre(d); else if(ty==="texte")buildTexte(d);
   var vEl=app.querySelector("video.media");
   if(vEl){vEl.removeAttribute("controls");vEl.controls=false;vEl.disablePictureInPicture=true;vEl.setAttribute("controlslist","nodownload noremoteplayback");vEl.oncontextmenu=function(){return false};$("o").classList.add("hidden")}
+  var yEl=app.querySelector(".ytph"); if(yEl)$("o").classList.add("hidden");
   var card=app.querySelector(".card"), RV=(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)?0:1200;
   if(RV){card.classList.add("rv");$("fb").textContent="Prépare-toi… les réponses se dévoilent."}
   if(curParty&&dbRoot)dbRoot.doc("scores/"+curParty.id+"~"+ME.id).update({vu:i}).catch(function(){});
@@ -1518,7 +1519,7 @@ function show(){
       $("o").classList.remove("hidden"); locked=false; $("fb").className="fb"; $("fb").textContent=multi?"Plusieurs bonnes réponses possibles : sélectionne-les toutes, puis valide.":(ty==="ordre"?"Touche les mots pour les placer dans le bon ordre, puis valide.":(ty==="texte"?"Écris ta réponse, puis valide.":""));
       startTimer(); if(ty==="texte"){var tix=$("tx-i");if(tix)tix.focus()}
     };
-    if(vEl)vidThen(vEl,$("fb"),go,function(){return rvTok!==REVTOK||view!=="game"}); else go();
+    if(vEl)vidThen(vEl,$("fb"),go,function(){return rvTok!==REVTOK||view!=="game"}); else if(yEl)ytThen(yEl,$("fb"),go,function(){return rvTok!==REVTOK||view!=="game"}); else go();
   },RV);
 }
 function pick(b,t,good){
@@ -1944,8 +1945,12 @@ function renderEditor(msg){
   if($("pmx")){$("pmx").value=draftMax;$("pmx").oninput=function(e){draftMax=e.target.value}}
   if($("pia2")){$("pia2").value=draftIa;$("pia2").oninput=function(){draftIa=Math.max(0,Math.min(30,parseInt(this.value,10)||0))}}
   if($("pnv2")){$("pnv2").value=draftNiv;$("pnv2").onchange=function(){draftNiv=nivOf(this.value)}}
+  var qcnt=0;
   draft.forEach(function(it,n){
-    var box=el('<div class="item"><strong>Question '+(n+1)+'</strong><label>Question</label><input type="text"></div>');
+    if(!it.b)qcnt++;
+    var box=el('<div class="item"><strong></strong><label>Question</label><input type="text"></div>');
+    box.querySelector("strong").textContent=it.b?"↳ Partie 2 de la question "+qcnt:"Question "+qcnt;
+    if(it.b)box.style.cssText="margin-left:16px;border-left:4px solid #f97316";
     var qi=box.querySelector("input"); qi.value=it.q; qi.oninput=function(e){it.q=e.target.value};
     var tr=el('<div><label>Type de question</label><select><option value="qcm">Choix multiple (4 réponses)</option><option value="vf">Vrai ou faux</option><option value="ordre">Remettre les mots dans l’ordre</option><option value="texte">Réponse à écrire</option><option value="libre">Réponse libre (notée par l’IA)</option></select></div>');
     var ts=tr.querySelector("select"); ts.value=it.vf?"vf":(it.ia?"libre":(it.t||"qcm"));
@@ -1977,7 +1982,7 @@ function renderEditor(msg){
     ["Des fois","Facile","Difficile"].forEach(function(t){var c=document.createElement("button");c.type="button";c.className="chip";c.textContent=t;c.onclick=function(){it.lb=t;li.value=t};lw.querySelector(".chips").appendChild(c)});
     box.appendChild(lw);
     if(assetsApi)["img","vid"].forEach(function(key){
-      var isI=key==="img", r=el('<div><label>'+(isI?"Photo (facultatif)":"Vidéo (facultatif, 10 Mo maximum) : tout le monde la regarde en entier avant de pouvoir répondre")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
+      var isI=key==="img", r=el('<div><label>'+(isI?"📷 Photo (facultatif)":"🎬 Vidéo (facultatif, 10 Mo maximum) : tout le monde la regarde en entier avant de pouvoir répondre")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
       if(it[key]){
         var pv=document.createElement(isI?"img":"video"); pv.dataset.mid=it[key]; pv.className="thumb"; if(!isI){pv.muted=true;pv.preload="metadata"} row.appendChild(pv);
         var rm=document.createElement("button"); rm.className="btn danger sm"; rm.textContent="Retirer"; rm.onclick=function(){delete it[key];renderEditor("")}; row.appendChild(rm);
@@ -1987,7 +1992,11 @@ function renderEditor(msg){
           try{var res=await assetsApi.upload(f); it[key]=res.id; renderEditor("Fichier ajouté. N’oublie pas de cliquer sur Enregistrer.")}catch(e){renderEditor("Échec de l’envoi : "+errTxt(e))}};
         row.appendChild(fi);
       }
-      box.appendChild(r)});
+      box.insertBefore(r,tr)});
+    var yw=el('<div><label>🔗 Ou lien YouTube (vidéo « non répertoriée » conseillée : aucune limite de taille)</label><input type="text" placeholder="https://youtu.be/…"><div class="note"></div></div>'), yi=yw.querySelector("input"), yn=yw.querySelector(".note");
+    yi.value=it.yt?"https://youtu.be/"+it.yt:"";
+    yi.oninput=function(){var id=ytId(yi.value);if(id){it.yt=id;yn.textContent="✅ Vidéo reconnue : tout le monde la regarde en entier avant de répondre."}else{delete it.yt;yn.textContent=yi.value.trim()?"Lien non reconnu.":""}};
+    box.insertBefore(yw,tr);
     if(it.vf){var vr=el('<div><label>Bonne réponse</label><select><option value="Vrai">Vrai</option><option value="Faux">Faux</option></select></div>');var vs=vr.querySelector("select");vs.value=it.a[0]==="Faux"?"Faux":"Vrai";vs.onchange=function(){it.a=vs.value==="Vrai"?["Vrai","Faux"]:["Faux","Vrai"]};box.appendChild(vr)}
     if(it.t==="ordre"){
       if(it.raw===undefined)it.raw=it.a.some(function(x){return /\s/.test(x)})?it.a.join(" | "):it.a.join(" ");
@@ -2026,8 +2035,10 @@ function renderEditor(msg){
       });
       if(it.a.length<8){var ad=document.createElement("button");ad.className="btn ghost sm";ad.style.marginTop="10px";ad.textContent="+ Ajouter une réponse";ad.onclick=function(){it.a.push("");renderEditor("")};box.appendChild(ad)}
     }
-    var del=el('<div class="row"><button class="btn danger sm">Supprimer</button></div>');
-    del.querySelector("button").onclick=function(){draft.splice(n,1);renderEditor("")};
+    var del=el('<div class="row"><button class="btn danger sm"></button></div>');
+    del.querySelector("button").textContent=it.b?"Supprimer la partie 2":"Supprimer";
+    del.querySelector("button").onclick=function(){var k=1;if(!it.b)while(draft[n+k]&&draft[n+k].b)k++;draft.splice(n,k);renderEditor("")};
+    if(!it.b&&!(draft[n+1]&&draft[n+1].b)){var p2=el('<button class="btn sm" type="button">➕ Ajouter la partie 2</button>');p2.onclick=function(){draft.splice(n+1,0,{q:"",a:["","","",""],b:true});renderEditor("")};del.appendChild(p2)}
     box.appendChild(del);$("list").appendChild(box);
   });
   $("add").onclick=function(){draft.push({q:"",a:["","","",""]});renderEditor("")};
@@ -2049,7 +2060,8 @@ function renderEditor(msg){
   }
 }
 function saveEditor(){
-  var clean=draft.filter(function(x){return x.q.trim()}).map(function(x){if(x.t==="ordre"||x.t==="texte"){var o2=ml(x,{q:x.q.trim(),t:x.t,a:(x.a||[]).map(function(s){return (s||"").trim()}).filter(Boolean)});if(x.ia)o2.ia=true;return o2}if(x.vf){var v=x.a[0]==="Faux"?"Faux":"Vrai";return ml(x,{q:x.q.trim(),vf:true,a:v==="Vrai"?["Vrai","Faux"]:["Faux","Vrai"]})}return ml(x,{q:x.q.trim(),a:x.a.map(function(s){return (s||"").trim()})})});
+  var parOk=false;
+  var clean=draft.filter(function(x){if(!x.b){parOk=!!x.q.trim();return parOk}return parOk&&!!x.q.trim()}).map(function(x){if(x.t==="ordre"||x.t==="texte"){var o2=ml(x,{q:x.q.trim(),t:x.t,a:(x.a||[]).map(function(s){return (s||"").trim()}).filter(Boolean)});if(x.ia)o2.ia=true;return o2}if(x.vf){var v=x.a[0]==="Faux"?"Faux":"Vrai";return ml(x,{q:x.q.trim(),vf:true,a:v==="Vrai"?["Vrai","Faux"]:["Faux","Vrai"]})}return ml(x,{q:x.q.trim(),a:x.a.map(function(s){return (s||"").trim()})})});
   for(var n2=0;n2<clean.length;n2++){var c2=clean[n2];
     if(c2.t==="ordre"&&(c2.a.length<3||c2.a.length>30)){draft=clean;return renderEditor("Question "+(n2+1)+" : écris une phrase d’au moins 3 mots (30 au maximum).")}
     if(c2.t==="texte"&&!c2.a.length){draft=clean;return renderEditor("Question "+(n2+1)+" : écris la bonne réponse.")}}
@@ -2397,6 +2409,41 @@ function vidThen(v,fb,go,dead){
   if(v.src&&v.readyState>=3)start(); else v.addEventListener("canplay",function f(){v.removeEventListener("canplay",f);start()});
 }
 
+
+function ytId(s){s=String(s||"").trim();var m=s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([A-Za-z0-9_-]{11})/);if(m)return m[1];return /^[A-Za-z0-9_-]{11}$/.test(s)?s:""}
+function ytThen(ph,fb,go,dead){
+  var id=ph.dataset.yt, fin=false, started=false, btn=null, pl=null, wd=null;
+  function done(){if(fin)return;fin=true;clearTimeout(wd);if(btn){btn.remove();btn=null}go()}
+  fb.className="fb"; fb.textContent="🎬 Regarde la vidéo jusqu’au bout : tu pourras répondre ensuite. Le temps ne tourne pas pendant la vidéo.";
+  var box=document.createElement("div"); box.style.cssText="position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;margin:10px 0";
+  var inner=document.createElement("div"); inner.id="ytp"; box.appendChild(inner);
+  var shield=document.createElement("div"); shield.style.cssText="position:absolute;left:0;top:0;right:0;bottom:0;z-index:2"; box.appendChild(shield);
+  ph.parentNode.replaceChild(box,ph);
+  wd=setTimeout(function(){if(!started)done()},45000);
+  function showBtn(){
+    if(btn||fin||dead())return;
+    btn=document.createElement("button"); btn.className="btn block"; btn.textContent="▶ Lancer la vidéo";
+    btn.onclick=function(){try{pl.playVideo()}catch(e){}btn.remove();btn=null};
+    box.parentNode.insertBefore(btn,box.nextSibling);
+  }
+  function build(){
+    if(fin||dead())return;
+    try{pl=new YT.Player("ytp",{videoId:id,width:"100%",height:"100%",playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3},events:{
+      onReady:function(e){try{e.target.playVideo()}catch(x){}setTimeout(function(){if(!started&&!fin&&!dead())showBtn()},2500)},
+      onStateChange:function(e){
+        if(e.data===1){started=true;if(btn){btn.remove();btn=null}}
+        else if(e.data===0)done();
+        else if(e.data===2&&started&&!fin){try{pl.playVideo()}catch(x){}}
+      },
+      onError:function(){done()}}})}catch(e){done()}
+  }
+  if(window.YT&&window.YT.Player)build();
+  else{
+    var prev=window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady=function(){if(typeof prev==="function")prev();build()};
+    if(!document.getElementById("yt-api")){var sc=document.createElement("script");sc.id="yt-api";sc.src="https://www.youtube.com/iframe_api";sc.onerror=done;document.head.appendChild(sc)}
+  }
+}
+
 /* ---------- ✍️ Atelier collaboratif : créer un quiz à plusieurs, en direct (professeurs) ---------- */
 var AT=null, AL_UNSUB=null, AT_COLORS=["#f77f00","#1f9d63","#3a86ff","#d64545","#8e5bd6","#c99700","#0aa5a5","#d6529a"];
 (function(){
@@ -2454,7 +2501,7 @@ function atStop(){
 function atNewQ(){return {q:"",t:"qcm",n:4,a0:"",a1:"",a2:"",a3:"",c0:1,c1:0,c2:0,c3:0,v:"Vrai",x:"",o:"",l:"",ord:Date.now(),by:ME.prenom,byid:ME.id,u:Date.now()}}
 function atFromItem(x,ord){
   var o={q:x.q||"",ord:ord,by:ME.prenom,byid:ME.id,u:Date.now()};
-  if(x.tm)o.m=x.tm; if(x.lb)o.l=x.lb; if(x.img)o.img=x.img; if(x.vid)o.vid=x.vid;
+  if(x.tm)o.m=x.tm; if(x.lb)o.l=x.lb; if(x.img)o.img=x.img; if(x.vid)o.vid=x.vid; if(x.yt)o.y="https://youtu.be/"+x.yt;
   if(x.vf){o.t="vf";o.v=x.a[0]==="Faux"?"Faux":"Vrai"}
   else if(x.t==="ordre"){o.t="ordre";o.o=x.a.some(function(s){return /\s/.test(s)})?x.a.join(" | "):x.a.join(" ")}
   else if(x.ia){o.t="libre"}
@@ -2511,7 +2558,7 @@ function atListView(msg){
 /* ----- Une question (bloc d’édition) ----- */
 function atBlock(a,qid){
   var box=el('<div class="item atq"><div class="row" style="margin:0;justify-content:space-between;align-items:center"><strong class="qn"></strong><span class="eb hidden"></span></div>'+
-   '<label>Question</label><input type="text" data-f="q"><div class="row" style="margin:8px 0 0"><button class="btn sm f-ia" type="button">🤖 Aide à la réponse</button></div><div class="note ian"></div>'+
+   '<label>Question</label><input type="text" data-f="q"><div class="row" style="margin:8px 0 0"><button class="btn sm f-ia" type="button">🤖 Aide à la réponse</button></div><div class="note ian"></div><div class="meds"></div><label>🔗 Ou lien YouTube (vidéo « non répertoriée » conseillée : aucune limite de taille)</label><input type="text" data-f="y" placeholder="https://youtu.be/…">'+
    '<label>Type de question</label><select data-f="t"><option value="qcm">Choix multiple</option><option value="vf">Vrai ou faux</option><option value="ordre">Remettre les mots dans l’ordre</option><option value="texte">Réponse à écrire</option><option value="libre">Réponse libre (notée par l’IA)</option></select>'+
    '<div class="s-qcm"><div class="ars"></div><div class="row" style="margin-top:8px"><button class="btn ghost sm f-add" type="button">+ Ajouter une réponse</button><button class="btn ghost sm f-rem" type="button">Retirer la dernière réponse</button></div></div>'+
    '<div class="s-vf hidden"><label>Bonne réponse</label><select data-f="v"><option value="Vrai">Vrai</option><option value="Faux">Faux</option></select></div>'+
@@ -2520,7 +2567,6 @@ function atBlock(a,qid){
    '<div class="s-tx hidden"><label>Bonne réponse (plusieurs réponses acceptées : sépare-les avec |)</label><input type="text" data-f="x" placeholder="ex. lettre de voiture | CMR"><div class="note">Les majuscules, les accents et les petites fautes de frappe ne comptent pas. Les articles au début (le, la, un…) sont ignorés.</div></div>'+
    '<label>Temps pour répondre (secondes, entre 5 et 300 · vide = temps du quiz)</label><input type="number" min="5" max="300" data-f="m">'+
    '<div class="lbw"><label>Étiquette (facultatif, ex. « Des fois »)</label><input type="text" maxlength="30" data-f="l"><div class="chips" style="margin-top:6px"></div></div>'+
-   '<div class="meds"></div>'+
    '<div class="row"><button class="btn danger sm f-d" type="button">Supprimer</button></div><div class="by"></div></div>');
   var ars=box.querySelector(".ars");
   for(var k=0;k<8;k++){(function(k){
@@ -2581,7 +2627,7 @@ function atBlock(a,qid){
   /* photo / vidéo */
   var meds={};
   if(assetsApi)["img","vid"].forEach(function(key){
-    var isI=key==="img", r=el('<div><label>'+(isI?"Photo (facultatif)":"Vidéo (facultatif, 10 Mo maximum) : tout le monde la regarde en entier avant de pouvoir répondre")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
+    var isI=key==="img", r=el('<div><label>'+(isI?"📷 Photo (facultatif)":"🎬 Vidéo (facultatif, 10 Mo maximum) : tout le monde la regarde en entier avant de pouvoir répondre")+'</label><div class="mrow"></div></div>'), row=r.querySelector(".mrow");
     box.querySelector(".meds").appendChild(r);
     meds[key]=function(id){
       row.textContent=""; blk.mid[key]=id||"";
@@ -2750,9 +2796,9 @@ async function openAtelier(id){
     if(!(tmDef>=5&&tmDef<=300))tmDef=30;
     for(var i2=0;i2<docs.length;i2++){
       var x=docs[i2], q=String(x.q||"").trim(), N=i2+1;
-      var blank=!q&&!x.a0&&!x.a1&&!x.a2&&!x.a3&&!x.x&&!x.o; if(blank)continue;
+      var blank=!q&&!x.a0&&!x.a1&&!x.a2&&!x.a3&&!x.x&&!x.o&&!x.y; if(blank)continue;
       if(!q)return {err:"Question "+N+" : écris la question."};
-      var m=parseInt(x.m,10), o={tm:m>=5&&m<=300?m:tmDef,lb:x.l,img:x.img,vid:x.vid};
+      var m=parseInt(x.m,10), o={tm:m>=5&&m<=300?m:tmDef,lb:x.l,img:x.img,vid:x.vid,yt:ytId(x.y)};
       if(x.t==="vf")items.push(ml(o,{q:q,vf:true,a:x.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"]}));
       else if(x.t==="ordre"){var oa=parseOrdre(x.o);if(oa.length<3||oa.length>30)return {err:"Question "+N+" : écris une phrase d’au moins 3 mots (30 au maximum)."};items.push(ml(o,{q:q,t:"ordre",a:oa}))}
       else if(x.t==="libre"){var li=ml(o,{q:q,t:"texte",a:["Réponse libre notée par l’IA"]});li.ia=true;items.push(li)}
