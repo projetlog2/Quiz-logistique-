@@ -2501,7 +2501,7 @@ function atStop(){
 function atNewQ(){return {q:"",t:"qcm",n:4,a0:"",a1:"",a2:"",a3:"",c0:1,c1:0,c2:0,c3:0,v:"Vrai",x:"",o:"",l:"",ord:Date.now(),by:ME.prenom,byid:ME.id,u:Date.now()}}
 function atFromItem(x,ord){
   var o={q:x.q||"",ord:ord,by:ME.prenom,byid:ME.id,u:Date.now()};
-  if(x.tm)o.m=x.tm; if(x.lb)o.l=x.lb; if(x.img)o.img=x.img; if(x.vid)o.vid=x.vid; if(x.yt)o.y="https://youtu.be/"+x.yt;
+  if(x.b)o.b=1; if(x.tm)o.m=x.tm; if(x.lb)o.l=x.lb; if(x.img)o.img=x.img; if(x.vid)o.vid=x.vid; if(x.yt)o.y="https://youtu.be/"+x.yt;
   if(x.vf){o.t="vf";o.v=x.a[0]==="Faux"?"Faux":"Vrai"}
   else if(x.t==="ordre"){o.t="ordre";o.o=x.a.some(function(s){return /\s/.test(s)})?x.a.join(" | "):x.a.join(" ")}
   else if(x.ia){o.t="libre"}
@@ -2555,6 +2555,7 @@ function atListView(msg){
   });
 }
 
+function atRenum(){var q=0;Array.prototype.forEach.call($("aqs").children,function(c){var s=c.querySelector(".qn");if(!s)return;if(c.dataset.b==="1"){s.textContent="↳ Partie 2 de la question "+q}else{q++;s.textContent="Question "+q}})}
 /* ----- Une question (bloc d’édition) ----- */
 function atBlock(a,qid){
   var box=el('<div class="item atq"><div class="row" style="margin:0;justify-content:space-between;align-items:center"><strong class="qn"></strong><span class="eb hidden"></span></div>'+
@@ -2567,7 +2568,7 @@ function atBlock(a,qid){
    '<div class="s-tx hidden"><label>Bonne réponse (plusieurs réponses acceptées : sépare-les avec |)</label><input type="text" data-f="x" placeholder="ex. lettre de voiture | CMR"><div class="note">Les majuscules, les accents et les petites fautes de frappe ne comptent pas. Les articles au début (le, la, un…) sont ignorés.</div></div>'+
    '<label>Temps pour répondre (secondes, entre 5 et 300 · vide = temps du quiz)</label><input type="number" min="5" max="300" data-f="m">'+
    '<div class="lbw"><label>Étiquette (facultatif, ex. « Des fois »)</label><input type="text" maxlength="30" data-f="l"><div class="chips" style="margin-top:6px"></div></div>'+
-   '<div class="row"><button class="btn danger sm f-d" type="button">Supprimer</button></div><div class="by"></div></div>');
+   '<div class="row"><button class="btn danger sm f-d" type="button">Supprimer</button><button class="btn sm f-p2" type="button">➕ Ajouter la partie 2</button></div><div class="by"></div></div>');
   var ars=box.querySelector(".ars");
   for(var k=0;k<8;k++){(function(k){
     var w=el('<div class="ar"><label>Réponse '+(k+1)+'</label><input type="text" data-f="a'+k+'"><label style="display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-weight:600;color:var(--ink)"><input type="checkbox" data-f="c'+k+'">Bonne réponse</label></div>');
@@ -2646,15 +2647,20 @@ function atBlock(a,qid){
   box.addEventListener("focusin",function(){a.focus=qid;a.beat()});
   box.addEventListener("focusout",function(){setTimeout(function(){if(!box.contains(document.activeElement)&&a.focus===qid){a.focus="";a.beat()}},60)});
   box.querySelector(".f-d").onclick=function(ev){
-    var b=ev.target; if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Confirmer la suppression";setTimeout(function(){b.dataset.ok="";b.textContent="Supprimer"},3500);return}
+    var b=ev.target, lab0=box.dataset.b==="1"?"Supprimer la partie 2":"Supprimer"; if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Confirmer la suppression";setTimeout(function(){b.dataset.ok="";b.textContent=lab0},3500);return}
+    (blk.kids||[]).forEach(function(kid){dbRoot.doc("atq/"+a.id+"/"+kid).delete()});
     Object.keys(a.pend).forEach(function(k){if(k.indexOf(qid+".")===0){clearTimeout(a.tm[k]);delete a.tm[k];delete a.go[k];delete a.pend[k]}});
     dbRoot.doc("atq/"+a.id+"/"+qid).delete();
     box.remove(); delete a.blocks[qid];
-    Array.prototype.forEach.call($("aqs").children,function(c,n){var s=c.querySelector(".qn");if(s)s.textContent="Question "+(n+1)});
+    atRenum();
+  };
+  box.querySelector(".f-p2").onclick=function(){
+    var o=atNewQ(); o.b=1; o.ord=(blk.ord||Date.now())+0.001;
+    dbRoot.doc("atq/"+a.id+"/q-"+atRid()).set(o);
   };
   blk.set=function(d){
     var changedByOther=d.u&&d.u!==blk.lastU&&d.byid&&d.byid!==ME.id&&blk.lastU!==0;
-    blk.lastU=d.u||0; blk.u=d.u||0; blk.byname=d.by||"";
+    blk.lastU=d.u||0; blk.u=d.u||0; blk.byname=d.by||""; blk.ord=d.ord||0;
     var t=d.t==="vf"||d.t==="texte"||d.t==="ordre"||d.t==="libre"?d.t:"qcm";
     var n=parseInt(d.n,10); n=n>=2&&n<=8?n:4; blk.n=n;
     Array.prototype.forEach.call(inputs,function(inp){
@@ -2769,9 +2775,15 @@ async function openAtelier(id){
     var list=$("aqs");
     docs.forEach(function(x,n){
       var b=a.blocks[x.id]; if(!b){b=a.blocks[x.id]=atBlock(a,x.id)}
-      b.set(x); b.qn.textContent="Question "+(n+1);
+      b.set(x);
+      var isB=x.b==1; b.el.dataset.b=isB?"1":""; b.el.style.cssText=isB?"margin-left:16px;border-left:4px solid #f97316":"";
+      var kids=[],k2=n+1; if(!isB)while(docs[k2]&&docs[k2].b==1){kids.push(docs[k2].id);k2++}
+      b.kids=kids;
+      var p2=b.el.querySelector(".f-p2"); p2.classList.toggle("hidden",isB||kids.length>0);
+      var dl=b.el.querySelector(".f-d"); if(dl.dataset.ok!=="1")dl.textContent=isB?"Supprimer la partie 2":"Supprimer";
       if(list.children[n]!==b.el)list.insertBefore(b.el,list.children[n]||null);
     });
+    atRenum();
     a.paintAll();
   }));
   a.unsubs.push(dbRoot.collection("atp/"+id).onSnapshot(function(sn){
@@ -2794,19 +2806,24 @@ async function openAtelier(id){
     var docs=sn.docs.map(function(d){return d.data()}).sort(function(p,q){return (p.ord||0)-(q.ord||0)});
     var name=String(mt.name||"").trim()||a.name, tmDef=parseInt(mt.tm,10), items=[];
     if(!(tmDef>=5&&tmDef<=300))tmDef=30;
+    var qn2=0, parOk=false;
     for(var i2=0;i2<docs.length;i2++){
-      var x=docs[i2], q=String(x.q||"").trim(), N=i2+1;
-      var blank=!q&&!x.a0&&!x.a1&&!x.a2&&!x.a3&&!x.x&&!x.o&&!x.y; if(blank)continue;
-      if(!q)return {err:"Question "+N+" : écris la question."};
-      var m=parseInt(x.m,10), o={tm:m>=5&&m<=300?m:tmDef,lb:x.l,img:x.img,vid:x.vid,yt:ytId(x.y)};
+      var x=docs[i2], q=String(x.q||"").trim();
+      if(x.b!=1)qn2++; var LB=x.b==1?"Partie 2 de la question "+qn2:"Question "+qn2;
+      var blank=!q&&!x.a0&&!x.a1&&!x.a2&&!x.a3&&!x.x&&!x.o&&!x.y;
+      if(x.b!=1)parOk=!blank;
+      if(blank)continue;
+      if(x.b==1&&!parOk)return {err:LB+" : remplis d’abord la question "+qn2+"."};
+      if(!q)return {err:LB+" : écris la question."};
+      var m=parseInt(x.m,10), o={tm:m>=5&&m<=300?m:tmDef,lb:x.l,img:x.img,vid:x.vid,yt:ytId(x.y),b:x.b==1};
       if(x.t==="vf")items.push(ml(o,{q:q,vf:true,a:x.v==="Faux"?["Faux","Vrai"]:["Vrai","Faux"]}));
-      else if(x.t==="ordre"){var oa=parseOrdre(x.o);if(oa.length<3||oa.length>30)return {err:"Question "+N+" : écris une phrase d’au moins 3 mots (30 au maximum)."};items.push(ml(o,{q:q,t:"ordre",a:oa}))}
+      else if(x.t==="ordre"){var oa=parseOrdre(x.o);if(oa.length<3||oa.length>30)return {err:LB+" : écris une phrase d’au moins 3 mots (30 au maximum)."};items.push(ml(o,{q:q,t:"ordre",a:oa}))}
       else if(x.t==="libre"){var li=ml(o,{q:q,t:"texte",a:["Réponse libre notée par l’IA"]});li.ia=true;items.push(li)}
-      else if(x.t==="texte"){var ta=parseTexte(x.x);if(!ta.length)return {err:"Question "+N+" : écris la bonne réponse."};items.push(ml(o,{q:q,t:"texte",a:ta}))}
+      else if(x.t==="texte"){var ta=parseTexte(x.x);if(!ta.length)return {err:LB+" : écris la bonne réponse."};items.push(ml(o,{q:q,t:"texte",a:ta}))}
       else{
         var n=parseInt(x.n,10); n=n>=2&&n<=8?n:4; var ok=[],ko=[];
-        for(var k=0;k<n;k++){var tx=String(x["a"+k]||"").trim();if(!tx)return {err:"Question "+N+" : remplis toutes les réponses."};(x["c"+k]==1?ok:ko).push(tx)}
-        if(!ok.length)return {err:"Question "+N+" : coche au moins une bonne réponse."};
+        for(var k=0;k<n;k++){var tx=String(x["a"+k]||"").trim();if(!tx)return {err:LB+" : remplis toutes les réponses."};(x["c"+k]==1?ok:ko).push(tx)}
+        if(!ok.length)return {err:LB+" : coche au moins une bonne réponse."};
         o.c=ok.length; items.push(ml(o,{q:q,a:ok.concat(ko)}));
       }
     }
